@@ -1,6 +1,9 @@
+import { useNavigate } from 'react-router-dom';
 import { Bell, ChevronDown } from 'lucide-react';
 
 const CustomerHeader = () => {
+    const navigate = useNavigate();
+
     return (
         <header className="h-20 bg-[#F8FAFC] flex items-center justify-end px-8 sticky top-0 z-10">
             <div className="flex items-center gap-6">
@@ -12,8 +15,11 @@ const CustomerHeader = () => {
                     </span>
                 </button>
 
-                {/* Thông tin User */}
-                <div className="flex items-center gap-3 cursor-pointer hover:bg-gray-100 p-1.5 rounded-xl transition">
+                {/* Thông tin User - Bấm vào để đến trang Profile */}
+                <div
+                    onClick={() => navigate('/customer/profile')}
+                    className="flex items-center gap-3 cursor-pointer hover:bg-gray-100 p-1.5 rounded-xl transition"
+                >
                     <img
                         src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=100&q=80"
                         alt="Avatar"
