@@ -59,12 +59,6 @@ export const mockAuth = {
       };
     }
 
-    // 3. Đăng nhập nhanh vai trò Khách hàng để thử giao diện
-    if (password.length >= 6) {
-      const displayName = identifier.includes('@') ? identifier.split('@')[0] : identifier;
-      return { fullName: displayName, email: identifier, role: ROLES.KHACH_HANG };
-    }
-
     throw new Error('Sai email/số điện thoại hoặc mật khẩu. Vui lòng kiểm tra lại.');
   },
 
