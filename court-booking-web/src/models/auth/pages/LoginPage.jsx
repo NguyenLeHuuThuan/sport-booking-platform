@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import AuthLayout from '../components/AuthLayout';
 import { authService } from '../services/authService';
+import { canAccessPath, getHomePathForRole } from '../../../shares/utils/roles';
 
 const LoginPage = () => {
   const navigate = useNavigate();
@@ -27,8 +28,10 @@ const LoginPage = () => {
 
     setLoading(true);
     try {
-      await authService.login({ identifier, password, rememberMe });
-      navigate('/customer');
+      const user = await authService.login({ identifier, password, rememberMe });
+      // Quay lại trang đang định vào (nếu đúng quyền), ngược lại về trang chủ theo vai trò
+      const from = location.state?.from;
+      navigate(canAccessPath(user.role, from) ? from : getHomePathForRole(user.role), { replace: true });
     } catch (err) {
       setError(err.message || 'Đăng nhập thất bại. Vui lòng thử lại.');
     } finally {
