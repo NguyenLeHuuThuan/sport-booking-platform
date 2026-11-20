@@ -18,7 +18,7 @@ export const ROLE_LABELS = {
 // Trang chủ tương ứng với từng vai trò sau khi đăng nhập
 export const ROLE_HOME = {
     [ROLES.ADMIN]: '/admin',
-    [ROLES.CHU_SAN]: '/chu-san',
+    [ROLES.CHU_SAN]: '/owner',
     [ROLES.NHAN_VIEN]: '/nhan-vien',
     [ROLES.KHACH_HANG]: '/customer',
 };
