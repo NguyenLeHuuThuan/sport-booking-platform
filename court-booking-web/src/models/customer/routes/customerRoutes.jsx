@@ -4,6 +4,7 @@ import HomePage from '../pages/HomePageCustomer';
 import BookingHistoryCustomer from '../pages/BookingHistoryCustomer';
 import CommunityPageCustomer from '../pages/CommunityPageCustomer';
 import ProfilePageCustomer from '../pages/ProfilePageCustomer';
+import MessagePageCustomer from '../pages/MessagePageCustomer';
 
 const CustomerRoutes = () => {
     return (
@@ -13,7 +14,7 @@ const CustomerRoutes = () => {
                 {/* Các trang khác khi bấm trên Sidebar sẽ khai báo tiếp ở đây */}
                 <Route path="bookings" element={<BookingHistoryCustomer />} />
                 <Route path="community" element={<CommunityPageCustomer />} />
-                <Route path="messages" element={<div className="p-4">Trang Tin nhắn</div>} />
+                <Route path="messages" element={<MessagePageCustomer />} />
                 <Route path="vouchers" element={<div className="p-4">Trang Thẻ & Voucher</div>} />
                 <Route path="profile" element={<ProfilePageCustomer />} />
             </Route>
