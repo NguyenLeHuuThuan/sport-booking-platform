@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { authService } from '../../models/auth/services/authService';
 import { Outlet, useNavigate } from 'react-router-dom';
 import SidebarAdmin from '../../models/admin/components/SidebarAdmin';
 import AdminHeader from '../../models/admin/components/AdminHeader';
@@ -8,8 +9,8 @@ const AdminLayout = () => {
     const [globalSearch, setGlobalSearch] = useState('');
 
     const handleLogout = () => {
-        // Xử lý xóa token đăng nhập admin tại đây
-        navigate('/login');
+        authService.logout();
+        navigate('/login', { replace: true });
     };
 
     return (
