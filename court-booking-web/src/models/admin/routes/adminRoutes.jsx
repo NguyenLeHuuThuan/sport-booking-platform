@@ -1,0 +1,22 @@
+import React from 'react';
+import { Routes, Route } from 'react-router-dom';
+import AdminLayout from '../../../layouts/AdminLayout/AdminLayout';
+import HomePageAdmin from '../pages/HomePageAdmin';
+
+const AdminRoutes = () => {
+    return (
+        <Routes>
+            <Route path="/" element={<AdminLayout />}>
+                <Route index element={<HomePageAdmin />} />
+                <Route path="dashboard" element={<div className="p-4">Trang Dashboard & Thống kê sàn</div>} />
+                <Route path="users" element={<div className="p-4">Trang Quản lý tài khoản</div>} />
+                <Route path="community" element={<div className="p-4">Trang Quản lý cộng đồng</div>} />
+                <Route path="promotions" element={<div className="p-4">Trang Khuyến mãi toàn sàn</div>} />
+                <Route path="chat" element={<div className="p-4">Trang Chat với Chủ sân</div>} />
+                <Route path="settings" element={<div className="p-4">Trang Cài đặt & Danh mục</div>} />
+            </Route>
+        </Routes>
+    );
+};
+
+export default AdminRoutes;
