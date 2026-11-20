@@ -28,11 +28,7 @@ function App() {
           }
         />
         <Route
-<<<<<<< HEAD
-          path="/chu-san/*"
-=======
           path="/owner/*"
->>>>>>> NguyenDinhThang/feature-CoSoDuLieu
           element={
             <ProtectedRoute allowedRoles={[ROLES.CHU_SAN]}>
               <OwnerRoutes />
