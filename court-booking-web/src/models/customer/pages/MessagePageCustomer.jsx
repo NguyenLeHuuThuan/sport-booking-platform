@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import ChatSidebarCustomer from '../components/ChatSidebarCustomer';
 import ChatWindowCustomer from '../components/ChatWindowCustomer';
 import ChatInfoPanelCustomer from '../components/ChatInfoPanelCustomer';

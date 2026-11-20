@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import DashboardStatsCardsAdmin from '../components/DashboardStatsCardsAdmin';
 import DashboardChartAdmin from '../components/DashboardChartAdmin';
 import DashboardUrgentTasksAdmin from '../components/DashboardUrgentTasksAdmin';
@@ -51,7 +51,7 @@ const MOCK_DASHBOARD_DATA = {
 };
 
 const DashboardPageAdmin = () => {
-    const [dashboardData, setDashboardData] = useState(MOCK_DASHBOARD_DATA);
+    const [dashboardData] = useState(MOCK_DASHBOARD_DATA);
 
     useEffect(() => {
         // TODO: Gọi API thống kê từ Backend tại đây:

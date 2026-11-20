@@ -1,4 +1,3 @@
-import React from 'react';
 import { Search, Bell, PanelRight, UserCheck } from 'lucide-react';
 
 const AdminHeader = ({ searchQuery, onSearchChange }) => {
