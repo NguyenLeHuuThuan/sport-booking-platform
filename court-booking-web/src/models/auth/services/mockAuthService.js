@@ -12,7 +12,7 @@ const DEMO_PASSWORD = '123456';
 // Tài khoản thử nghiệm theo vai trò (mật khẩu chung: 123456)
 const DEMO_ACCOUNTS = [
   { email: 'admin@sporthub.vn', fullName: 'Hoàng Minh Trí', role: ROLES.ADMIN },
-  { email: 'chusan@sporthub.vn', fullName: 'Phạm Quốc Bảo', role: ROLES.CHU_SAN },
+  { email: 'chusan@sporthub.vn', fullName: 'Lê Hoàng Nam', role: ROLES.CHU_SAN },
   { email: 'nhanvien@sporthub.vn', fullName: 'Trần Minh Tuấn', role: ROLES.NHAN_VIEN, staffCode: 'NV-8824' },
   { email: 'khachhang@sporthub.vn', fullName: 'Nguyễn Văn Minh', role: ROLES.KHACH_HANG },
 ];
