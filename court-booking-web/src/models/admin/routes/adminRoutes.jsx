@@ -6,6 +6,7 @@ import DashboardPageAdmin from '../pages/DashboardPageAdmin';
 import UserManagePageAdmin from '../pages/UserManagePageAdmin';
 import CommunityManagePageAdmin from '../pages/CommunityManagePageAdmin';
 import ChatManagePageAdmin from '../pages/ChatManagePageAdmin';
+import SettingsPageAdmin from '../pages/SettingsPageAdmin';
 
 const AdminRoutes = () => {
     return (
@@ -17,7 +18,7 @@ const AdminRoutes = () => {
                 <Route path="community" element={<CommunityManagePageAdmin />} />
                 <Route path="promotions" element={<div className="p-4">Trang Khuyến mãi toàn sàn</div>} />
                 <Route path="chat" element={<ChatManagePageAdmin />} />
-                <Route path="settings" element={<div className="p-4">Trang Cài đặt & Danh mục</div>} />
+                <Route path="settings" element={<SettingsPageAdmin />} />
             </Route>
         </Routes>
     );
