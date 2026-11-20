@@ -28,7 +28,7 @@ function App() {
           }
         />
         <Route
-          path="/owner/*"
+          path="/chu-san/*"
           element={
             <ProtectedRoute allowedRoles={[ROLES.CHU_SAN]}>
               <OwnerRoutes />
