@@ -1,4 +1,5 @@
 import { Outlet, useNavigate } from 'react-router-dom';
+import { authService } from '../../models/auth/services/authService';
 import {
     Compass,
     CalendarCheck,
@@ -24,8 +25,8 @@ const CustomerLayout = () => {
     ];
 
     const handleLogout = () => {
-        // Xử lý xóa token ở đây
-        navigate('/login');
+        authService.logout();
+        navigate('/login', { replace: true });
     };
 
     return (
