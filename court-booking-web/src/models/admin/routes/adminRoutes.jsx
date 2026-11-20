@@ -1,4 +1,3 @@
-import React from 'react';
 import { Routes, Route } from 'react-router-dom';
 import AdminLayout from '../../../layouts/AdminLayout/AdminLayout';
 import HomePageAdmin from '../pages/HomePageAdmin';
