@@ -1,4 +1,3 @@
-import React from 'react';
 import { Users, TrendingUp, Building2 } from 'lucide-react';
 
 const DashboardStatsCardsAdmin = ({ stats }) => {

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 import SidebarAdmin from '../../models/admin/components/SidebarAdmin';
 import AdminHeader from '../../models/admin/components/AdminHeader';

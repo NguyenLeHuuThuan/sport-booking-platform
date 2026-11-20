@@ -1,4 +1,3 @@
-import React from 'react';
 import { MapPin, Calendar, Clock, Award, ExternalLink, BellOff } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Zap, ArrowRight } from 'lucide-react';
 
 const PERIOD_TABS = ['Ngày', 'Tuần', 'Tháng', 'Năm'];
