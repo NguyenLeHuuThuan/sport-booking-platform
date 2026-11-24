@@ -48,6 +48,10 @@ model(tạo cấu trúc dữ liệu) -> repository(Tạo công cụ tương tác
 * ** đặt tên bién, hàm rõ ràng, có comment mô tả biến đó 
 * ** trước mỗi hàm phải viết javadoc
 
+## Lưu ý
+* ** thêm spring.jpa.hibernate.naming.physical-strategy=org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
+* vào trong file application.properties để đọc đúng tên table trong csdl
+
 
 
 
