@@ -1,8 +1,9 @@
 ﻿-- =========================================================================================
 -- ĐỒ ÁN PHẦN MỀM: HỆ THỐNG ĐẶT LỊCH SÂN THỂ THAO (SPORTHUB / SPORTSLOT)
 -- CHUẨN HÓA ĐỒNG BỘ 100% VỚI SƠ ĐỒ ERD (QuanLiLichDatSanTheThao.mdj) & SPRING BOOT JPA
---   + PHẦN 1: Khởi tạo CSDL & 20 Bảng chuẩn hóa (PK, FK, UNIQUE, CHECK, DEFAULT)
---   + PHẦN 2: Dữ liệu mẫu đầy đủ cho toàn bộ 20 bảng (Chuẩn Unicode N'...')
+--   + PHẦN 1: Khởi tạo CSDL & 22 Bảng chuẩn hóa (PK, FK, UNIQUE, CHECK, DEFAULT)
+--             (Đã chuẩn hóa địa chỉ cơ sở sân: tách bảng TinhThanh & PhuongXa)
+--   + PHẦN 2: Dữ liệu mẫu đầy đủ cho toàn bộ 22 bảng (Chuẩn Unicode N'...')
 --   + PHẦN 3: Hàm (Function), Thủ tục (Stored Procedure), Trigger & Truy vấn kiểm thử
 -- =========================================================================================
 
@@ -23,7 +24,7 @@ USE SportHubDB_Pro;
 GO
 
 -- =========================================================================================
--- PHẦN 1: CÀI ĐẶT CƠ SỞ DỮ LIỆU & THIẾT LẬP RÀNG BUỘC (20 BẢNG THEO ERD)
+-- PHẦN 1: CÀI ĐẶT CƠ SỞ DỮ LIỆU & THIẾT LẬP RÀNG BUỘC (22 BẢNG CHUẨN HÓA)
 -- =========================================================================================
 
 -- 1. Bảng VaiTro
@@ -111,13 +112,34 @@ CREATE TABLE ChuSan (
     CONSTRAINT CHK_ChuSan_TrangThai CHECK (TrangThai IN (N'Đang hoạt động', N'Tạm ngưng', N'Đã khóa'))
 );
 
--- 7. Bảng CoSoSan
+-- 7. Bảng TinhThanh (Tỉnh / Thành phố)
+CREATE TABLE TinhThanh (
+    MaTinhThanh VARCHAR(20) NOT NULL,
+    TenTinhThanh NVARCHAR(100) NOT NULL,
+    LoaiDonVi NVARCHAR(50) NOT NULL CONSTRAINT DF_TinhThanh_LoaiDonVi DEFAULT N'Tỉnh',
+    CONSTRAINT PK_TinhThanh PRIMARY KEY (MaTinhThanh),
+    CONSTRAINT UQ_TinhThanh_TenTinhThanh UNIQUE (TenTinhThanh),
+    CONSTRAINT CHK_TinhThanh_LoaiDonVi CHECK (LoaiDonVi IN (N'Tỉnh', N'Thành phố trực thuộc TW'))
+);
+
+-- 8. Bảng PhuongXa (Phường / Xã thuộc Tỉnh / Thành phố)
+CREATE TABLE PhuongXa (
+    MaPhuongXa VARCHAR(20) NOT NULL,
+    MaTinhThanh VARCHAR(20) NOT NULL,
+    TenPhuongXa NVARCHAR(100) NOT NULL,
+    CONSTRAINT PK_PhuongXa PRIMARY KEY (MaPhuongXa),
+    CONSTRAINT FK_PhuongXa_TinhThanh FOREIGN KEY (MaTinhThanh) REFERENCES TinhThanh(MaTinhThanh),
+    CONSTRAINT UQ_PhuongXa_TenTrongTinh UNIQUE (MaTinhThanh, TenPhuongXa)
+);
+
+-- 9. Bảng CoSoSan (Tham chiếu địa chỉ chuẩn hóa qua MaPhuongXa -> TinhThanh)
 CREATE TABLE CoSoSan (
     MaCoSo VARCHAR(20) NOT NULL,
     MaChuSan VARCHAR(20) NOT NULL,
     MaAdmin_Duyet VARCHAR(20) NULL,
+    MaPhuongXa VARCHAR(20) NOT NULL,
     TenCoSo NVARCHAR(150) NOT NULL,
-    DiaChi NVARCHAR(255) NOT NULL,
+    DiaChiChiTiet NVARCHAR(255) NOT NULL,
     SoDienThoai VARCHAR(15) NOT NULL,
     GiayPhepKinhDoanh VARCHAR(255) NULL,
     GioMoCua TIME NOT NULL CONSTRAINT DF_CoSoSan_GioMoCua DEFAULT '05:00:00',
@@ -128,11 +150,12 @@ CREATE TABLE CoSoSan (
     CONSTRAINT PK_CoSoSan PRIMARY KEY (MaCoSo),
     CONSTRAINT FK_CoSoSan_ChuSan FOREIGN KEY (MaChuSan) REFERENCES ChuSan(MaChuSan),
     CONSTRAINT FK_CoSoSan_AdminDuyet FOREIGN KEY (MaAdmin_Duyet) REFERENCES TaiKhoan(MaTaiKhoan),
+    CONSTRAINT FK_CoSoSan_PhuongXa FOREIGN KEY (MaPhuongXa) REFERENCES PhuongXa(MaPhuongXa),
     CONSTRAINT CHK_CoSoSan_GioHoatDong CHECK (GioDongCua > GioMoCua),
     CONSTRAINT CHK_CoSoSan_TrangThaiDuyet CHECK (TrangThaiDuyet IN (N'Chờ duyệt', N'Đã duyệt', N'Từ chối', N'Tạm ngưng'))
 );
 
--- 8. Bảng NhanVien
+-- 10. Bảng NhanVien
 CREATE TABLE NhanVien (
     MaNhanVien VARCHAR(20) NOT NULL,
     MaTaiKhoan VARCHAR(20) NOT NULL,
@@ -148,7 +171,7 @@ CREATE TABLE NhanVien (
     CONSTRAINT FK_NhanVien_CoSoSan FOREIGN KEY (MaCoSo) REFERENCES CoSoSan(MaCoSo)
 );
 
--- 9. Bảng LoaiSan
+-- 11. Bảng LoaiSan
 CREATE TABLE LoaiSan (
     MaLoaiSan VARCHAR(20) NOT NULL,
     TenLoai NVARCHAR(100) NOT NULL,
@@ -157,7 +180,7 @@ CREATE TABLE LoaiSan (
     CONSTRAINT PK_LoaiSan PRIMARY KEY (MaLoaiSan)
 );
 
--- 10. Bảng SanTheThao
+-- 12. Bảng SanTheThao
 CREATE TABLE SanTheThao (
     MaSan VARCHAR(20) NOT NULL,
     MaCoSo VARCHAR(20) NOT NULL,
@@ -174,7 +197,7 @@ CREATE TABLE SanTheThao (
     CONSTRAINT CHK_SanTheThao_TrangThai CHECK (TrangThai IN (N'Trống', N'Đang sử dụng', N'Bảo trì'))
 );
 
--- 11. Bảng BangGiaKhungGio
+-- 13. Bảng BangGiaKhungGio
 CREATE TABLE BangGiaKhungGio (
     MaKhungGio VARCHAR(20) NOT NULL,
     MaSan VARCHAR(20) NOT NULL,
@@ -189,7 +212,7 @@ CREATE TABLE BangGiaKhungGio (
     CONSTRAINT CHK_BangGia_LoaiKhungGio CHECK (LoaiKhungGio IN (N'Ngày thường', N'Giờ vàng', N'Cuối tuần', N'Ngày lễ'))
 );
 
--- 12. Bảng GoiTheThanhVien
+-- 14. Bảng GoiTheThanhVien
 CREATE TABLE GoiTheThanhVien (
     MaGoiThe VARCHAR(20) NOT NULL,
     MaCoSo VARCHAR(20) NOT NULL,
@@ -208,7 +231,7 @@ CREATE TABLE GoiTheThanhVien (
     CONSTRAINT CHK_GoiThe_TrangThai CHECK (TrangThai IN (N'Đang mở bán', N'Ngừng phát hành'))
 );
 
--- 13. Bảng TheThanhVien
+-- 15. Bảng TheThanhVien
 CREATE TABLE TheThanhVien (
     MaThe VARCHAR(20) NOT NULL,
     MaKhachHang VARCHAR(20) NOT NULL,
@@ -225,7 +248,7 @@ CREATE TABLE TheThanhVien (
     CONSTRAINT CHK_TheTV_TrangThai CHECK (TrangThai IN (N'Đang hoạt động', N'Hết hạn', N'Đã khóa'))
 );
 
--- 14. Bảng KhuyenMai
+-- 16. Bảng KhuyenMai
 CREATE TABLE KhuyenMai (
     MaKhuyenMai VARCHAR(20) NOT NULL,
     MaCoSo VARCHAR(20) NULL,
@@ -253,7 +276,7 @@ CREATE TABLE KhuyenMai (
     CONSTRAINT CHK_KhuyenMai_TrangThai CHECK (TrangThai IN (N'Đang áp dụng', N'Hết lượt', N'Hết hạn', N'Tạm dừng'))
 );
 
--- 15. Bảng DonDatSan
+-- 17. Bảng DonDatSan
 CREATE TABLE DonDatSan (
     MaDatSan VARCHAR(20) NOT NULL,
     MaKhachHang VARCHAR(20) NOT NULL,
@@ -285,7 +308,7 @@ CREATE TABLE DonDatSan (
     CONSTRAINT CHK_DonDatSan_TrangThai CHECK (TrangThaiDon IN (N'Chờ thanh toán', N'Chờ thanh toán tại quầy', N'Đã thanh toán', N'Đang sử dụng', N'Đã hoàn thành', N'Đã hủy'))
 );
 
--- 16. Bảng HoaDon
+-- 18. Bảng HoaDon
 CREATE TABLE HoaDon (
     MaHoaDon VARCHAR(20) NOT NULL,
     MaDatSan VARCHAR(20) NOT NULL,
@@ -301,7 +324,7 @@ CREATE TABLE HoaDon (
     CONSTRAINT CHK_HoaDon_TrangThaiTT CHECK (TrangThaiTT IN (N'Chờ thanh toán', N'Đã thanh toán', N'Đã hoàn tiền'))
 );
 
--- 17. Bảng DanhGia
+-- 19. Bảng DanhGia
 CREATE TABLE DanhGia (
     MaDanhGia VARCHAR(20) NOT NULL,
     MaDatSan VARCHAR(20) NOT NULL,
@@ -323,7 +346,7 @@ CREATE TABLE DanhGia (
     CONSTRAINT CHK_DanhGia_TrangThai CHECK (TrangThai IN (N'Hiển thị', N'Đã ẩn'))
 );
 
--- 18. Bảng BaiDangCongDong
+-- 20. Bảng BaiDangCongDong
 CREATE TABLE BaiDangCongDong (
     MaBaiDang VARCHAR(20) NOT NULL,
     MaTaiKhoan_Dang VARCHAR(20) NOT NULL,
@@ -345,7 +368,7 @@ CREATE TABLE BaiDangCongDong (
     CONSTRAINT CHK_BaiDang_TrangThai CHECK (TrangThai IN (N'Đang tìm đối', N'Đã đủ người', N'Đã hủy', N'Bị khóa'))
 );
 
--- 19. Bảng YeuCauGhepTran
+-- 21. Bảng YeuCauGhepTran
 CREATE TABLE YeuCauGhepTran (
     MaYeuCau VARCHAR(20) NOT NULL,
     MaBaiDang VARCHAR(20) NOT NULL,
@@ -359,7 +382,7 @@ CREATE TABLE YeuCauGhepTran (
     CONSTRAINT CHK_YeuCau_TrangThai CHECK (TrangThai IN (N'Chờ duyệt', N'Đã chấp nhận', N'Từ chối', N'Đã hủy'))
 );
 
--- 20. Bảng BaoCaoViPham
+-- 22. Bảng BaoCaoViPham
 CREATE TABLE BaoCaoViPham (
     MaBaoCao VARCHAR(20) NOT NULL,
     MaBaiDang VARCHAR(20) NOT NULL,
@@ -380,7 +403,7 @@ GO
 
 
 -- =========================================================================================
--- PHẦN 2: NHẬP LIỆU ĐẦY ĐỦ CHO TOÀN BỘ 20 BẢNG (CHUẨN UNICODE)
+-- PHẦN 2: NHẬP LIỆU ĐẦY ĐỦ CHO TOÀN BỘ 22 BẢNG (CHUẨN UNICODE)
 -- =========================================================================================
 
 -- 1. VaiTro (4 vai trò chuẩn hệ thống)
@@ -433,20 +456,34 @@ INSERT INTO ChuSan (MaChuSan, MaTaiKhoan, HoTen, SoDienThoai, Email, TrangThai) 
 ('CS002', 'OWN-102', N'Dương Minh Đức', '0909333444', 'duongminhduc@clb.vn', N'Đang hoạt động'),
 ('CS003', 'OWN-103', N'Phạm Gia Hưng', '0905666777', 'phamgia@danangsport.vn', N'Đang hoạt động');
 
--- 7. CoSoSan
-INSERT INTO CoSoSan (MaCoSo, MaChuSan, MaAdmin_Duyet, TenCoSo, DiaChi, SoDienThoai, GiayPhepKinhDoanh, GioMoCua, GioDongCua, HinhAnh, TrangThaiDuyet, LyDoTuChoi) VALUES
-('AS-MYDINH-01', 'CS001', 'ADMIN-001', N'Sân Vận Động & Bóng Đá Mini A-Sport', N'Đường Lê Đức Thọ, Mỹ Đình, Hà Nội', '0243888999', 'GPKD-0101234567.pdf', '05:00:00', '23:30:00', 'coso_asport.jpg', N'Đã duyệt', NULL),
-('CLB-CAULONG-02', 'CS002', 'ADMIN-001', N'Tổ Hợp Cầu Lông & Pickleball Thăng Long', N'120 Nguyễn Phong Sắc, Cầu Giấy, Hà Nội', '0243777666', 'GPKD-0107654321.pdf', '05:30:00', '22:30:00', 'coso_thanglong.jpg', N'Đã duyệt', NULL),
-('DN-SPORT-03', 'CS003', 'ADMIN-001', N'Khu Liên Hợp Thể Thao Tuyên Sơn Sport', N'Đường 2 Tháng 9, Hải Châu, Đà Nẵng', '0236355544', 'GPKD-0401122334.pdf', '05:00:00', '23:00:00', 'coso_tuyenson.jpg', N'Đã duyệt', NULL),
-('DN-PICKLE-04', 'CS003', NULL, N'CLB Pickleball Sông Hàn View', N'Đường Bạch Đằng, Hải Châu, Đà Nẵng', '0236399911', 'GPKD-0409988776.pdf', '06:00:00', '22:00:00', 'coso_songhan.jpg', N'Chờ duyệt', NULL);
+-- 7. TinhThanh
+INSERT INTO TinhThanh (MaTinhThanh, TenTinhThanh, LoaiDonVi) VALUES
+('TT-HN', N'Thành phố Hà Nội', N'Thành phố trực thuộc TW'),
+('TT-DN', N'Thành phố Đà Nẵng', N'Thành phố trực thuộc TW'),
+('TT-HCM', N'Thành phố Hồ Chí Minh', N'Thành phố trực thuộc TW');
 
--- 8. NhanVien
+-- 8. PhuongXa
+INSERT INTO PhuongXa (MaPhuongXa, MaTinhThanh, TenPhuongXa) VALUES
+('PX-MYDINH1', 'TT-HN', N'Phường Mỹ Đình 1'),
+('PX-DICHVONG', 'TT-HN', N'Phường Dịch Vọng'),
+('PX-HOACUONG', 'TT-DN', N'Phường Hòa Cường Nam'),
+('PX-HAICHAU', 'TT-DN', N'Phường Hải Châu'),
+('PX-BENTHANH', 'TT-HCM', N'Phường Bến Thành');
+
+-- 9. CoSoSan
+INSERT INTO CoSoSan (MaCoSo, MaChuSan, MaAdmin_Duyet, MaPhuongXa, TenCoSo, DiaChiChiTiet, SoDienThoai, GiayPhepKinhDoanh, GioMoCua, GioDongCua, HinhAnh, TrangThaiDuyet, LyDoTuChoi) VALUES
+('AS-MYDINH-01', 'CS001', 'ADMIN-001', 'PX-MYDINH1', N'Sân Vận Động & Bóng Đá Mini A-Sport', N'Đường Lê Đức Thọ', '0243888999', 'GPKD-0101234567.pdf', '05:00:00', '23:30:00', 'coso_asport.jpg', N'Đã duyệt', NULL),
+('CLB-CAULONG-02', 'CS002', 'ADMIN-001', 'PX-DICHVONG', N'Tổ Hợp Cầu Lông & Pickleball Thăng Long', N'120 Nguyễn Phong Sắc', '0243777666', 'GPKD-0107654321.pdf', '05:30:00', '22:30:00', 'coso_thanglong.jpg', N'Đã duyệt', NULL),
+('DN-SPORT-03', 'CS003', 'ADMIN-001', 'PX-HOACUONG', N'Khu Liên Hợp Thể Thao Tuyên Sơn Sport', N'Đường 2 Tháng 9', '0236355544', 'GPKD-0401122334.pdf', '05:00:00', '23:00:00', 'coso_tuyenson.jpg', N'Đã duyệt', NULL),
+('DN-PICKLE-04', 'CS003', NULL, 'PX-HAICHAU', N'CLB Pickleball Sông Hàn View', N'Đường Bạch Đằng', '0236399911', 'GPKD-0409988776.pdf', '06:00:00', '22:00:00', 'coso_songhan.jpg', N'Chờ duyệt', NULL);
+
+-- 10. NhanVien
 INSERT INTO NhanVien (MaNhanVien, MaTaiKhoan, MaCoSo, HoTen, SoDienThoai, Email, CaTruc, PhanQuyen) VALUES
 ('NV001', 'STF-8824', 'AS-MYDINH-01', N'Trần Anh Tuấn', '0933112233', 'nhanvien@sportslot.vn', N'Ca sáng (06:00 - 14:00)', N'Lễ tân trưởng & Điều phối'),
 ('NV002', 'STF-8825', 'AS-MYDINH-01', N'Trần Bảo Ngọc', '0933445566', 'ngoc.tran@sportslot.vn', N'Ca tối (14:00 - 22:00)', N'Lễ tân thu ngân & Check-in'),
 ('NV003', 'STF-8826', 'DN-SPORT-03', N'Lê Văn Hùng', '0933778899', 'hung.le@sportslot.vn', N'Ca hành chính (07:00 - 19:00)', N'Điều phối sân & CSKH');
 
--- 9. LoaiSan
+-- 11. LoaiSan
 INSERT INTO LoaiSan (MaLoaiSan, TenLoai, MonTheThao, MoTa) VALUES
 ('LS_CL', N'Sân Cầu lông tiêu chuẩn thảm PVC', N'Cầu lông', N'Thảm thi đấu chống trượt dày 4.5mm, hệ thống đèn LED không chói'),
 ('LS_PB', N'Sân Pickleball tiêu chuẩn quốc tế', N'Pickleball', N'Sơn Acrylic 7 lớp đạt chuẩn thi đấu USAPA'),
@@ -454,7 +491,7 @@ INSERT INTO LoaiSan (MaLoaiSan, TenLoai, MonTheThao, MoTa) VALUES
 ('LS_BD7', N'Sân Bóng đá cỏ nhân tạo 7 người', N'Bóng đá', N'Cỏ nhân tạo chuẩn FIFA Quality, kích thước 30m x 50m'),
 ('LS_TN', N'Sân Tennis mặt cứng tiêu chuẩn ITF', N'Tennis', N'Mặt sân cứng giảm chấn, có khán đài và mái che');
 
--- 10. SanTheThao
+-- 12. SanTheThao
 INSERT INTO SanTheThao (MaSan, MaCoSo, MaLoaiSan, TenSan, GiaThueThamKhao, MoTa, HinhAnh, TrangThai) VALUES
 ('CL-C1', 'AS-MYDINH-01', 'LS_CL', N'Sân Cầu Lông - C1', 120000.00, N'Sân cầu lông khu A gần quầy lễ tân', 'san_clc1.jpg', N'Trống'),
 ('CL-C2', 'CLB-CAULONG-02', 'LS_CL', N'Sân Cầu Lông VIP - C2', 140000.00, N'Sân cầu lông phòng lạnh tiêu chuẩn thi đấu', 'san_clc2.jpg', N'Trống'),
@@ -465,7 +502,7 @@ INSERT INTO SanTheThao (MaSan, MaCoSo, MaLoaiSan, TenSan, GiaThueThamKhao, MoTa,
 ('SB7-A2', 'AS-MYDINH-01', 'LS_BD7', N'Sân Bóng 7 - A2', 350000.00, N'Sân 7 người khu A có hệ thống phun sương', 'san_sb7a2.jpg', N'Trống'),
 ('SB7-A3', 'AS-MYDINH-01', 'LS_BD7', N'Sân Bóng 7 - A3', 350000.00, N'Đang bảo dưỡng hệ thống lưới chắn bóng', 'san_sb7a3.jpg', N'Bảo trì');
 
--- 11. BangGiaKhungGio
+-- 13. BangGiaKhungGio
 INSERT INTO BangGiaKhungGio (MaKhungGio, MaSan, GioBatDau, GioKetThuc, LoaiKhungGio, DonGia) VALUES
 ('KG-01', 'CL-C1', '05:00:00', '16:00:00', N'Ngày thường', 90000.00),
 ('KG-02', 'CL-C1', '17:00:00', '21:00:00', N'Giờ vàng', 120000.00),
@@ -474,27 +511,27 @@ INSERT INTO BangGiaKhungGio (MaKhungGio, MaSan, GioBatDau, GioKetThuc, LoaiKhung
 ('KG-05', 'SB7-A1', '17:30:00', '20:30:00', N'Giờ vàng', 350000.00),
 ('KG-06', 'SB7-A2', '17:30:00', '20:30:00', N'Cuối tuần', 380000.00);
 
--- 12. GoiTheThanhVien
+-- 14. GoiTheThanhVien
 INSERT INTO GoiTheThanhVien (MaGoiThe, MaCoSo, TenGoi, HangThe, GiaGoi, ThoiHanNgay, PhanTramGiam, MoTaDacQuyen, TrangThai) VALUES
 ('VIP-GOLD', 'AS-MYDINH-01', N'Gói Hội Viên Vàng 30 Ngày', N'Gold', 1500000.00, 30, 15, N'Giảm 15% mọi khung giờ đặt sân, ưu tiên giữ lịch giờ vàng, miễn phí nước suối', N'Đang mở bán'),
 ('VIP-SILV', 'AS-MYDINH-01', N'Gói Hội Viên Bạc 30 Ngày', N'Silver', 800000.00, 30, 10, N'Giảm 10% giá thuê sân, miễn phí gửi xe máy', N'Đang mở bán'),
 ('VIP-DIAM', 'DN-SPORT-03', N'Gói Hội Viên Kim Cương Quý', N'Diamond', 3800000.00, 90, 20, N'Giảm 20% toàn bộ sân tại Tuyên Sơn Sport, tặng 2 giờ chơi miễn phí mỗi tháng', N'Đang mở bán');
 
--- 13. TheThanhVien
+-- 15. TheThanhVien
 INSERT INTO TheThanhVien (MaThe, MaKhachHang, MaGoiThe, NgayKichHoat, NgayHetHan, DiemTichLuy, TrangThai) VALUES
 ('THE-001', 'KH001', 'VIP-GOLD', '2026-11-01', '2026-12-01', 250, N'Đang hoạt động'),
 ('THE-002', 'KH002', 'VIP-SILV', '2026-11-05', '2026-12-05', 140, N'Đang hoạt động'),
 ('THE-003', 'KH003', 'VIP-SILV', '2026-11-10', '2026-12-10', 85, N'Đang hoạt động'),
 ('THE-004', 'KH004', 'VIP-DIAM', '2026-10-01', '2026-12-30', 520, N'Đang hoạt động');
 
--- 14. KhuyenMai
+-- 16. KhuyenMai
 INSERT INTO KhuyenMai (MaKhuyenMai, MaCoSo, MaTaiKhoan_Tao, MaCode, TenChuongTrinh, PhamViApDung, LoaiGiamGia, GiaTriGiam, GiamToiDa, DonToiThieu, NgayBatDau, NgayKetThuc, SoLuotToiDa, SoLuotDaDung, TrangThai) VALUES
 ('KM-001', 'AS-MYDINH-01', 'OWN-101', 'WELCOME50K', N'Ưu đãi bạn mới giảm ngay 50K', N'Theo cơ sở', N'Tiền mặt', 50000.00, 50000.00, 200000.00, '2026-10-01', '2026-12-31', 100, 2, N'Đang áp dụng'),
 ('KM-002', 'AS-MYDINH-01', 'OWN-101', 'WEEKEND10', N'Giảm 10% đặt sân cuối tuần', N'Theo cơ sở', N'Phần trăm', 10.00, 80000.00, 300000.00, '2026-10-01', '2026-12-31', 50, 1, N'Đang áp dụng'),
 ('KM-003', NULL, 'ADMIN-001', 'SPORTSLOT40', N'Trợ giá toàn hệ thống giảm 40K', N'Toàn hệ thống', N'Tiền mặt', 40000.00, 40000.00, 150000.00, '2026-10-15', '2026-12-31', 200, 15, N'Đang áp dụng'),
 ('KM-004', 'CLB-CAULONG-02', 'OWN-102', 'MORNING25K', N'Khung giờ sáng năng động giảm 25K', N'Theo cơ sở', N'Tiền mặt', 25000.00, 25000.00, 100000.00, '2026-10-01', '2026-12-31', 60, 0, N'Đang áp dụng');
 
--- 15. DonDatSan
+-- 17. DonDatSan
 INSERT INTO DonDatSan (MaDatSan, MaKhachHang, MaNhanVien_Tao, MaSan, MaKhuyenMai, MaThe, NgayDat, GioBatDau, GioKetThuc, ThoiGianHetHanGiuCho, MaQRCheckIn, GioCheckIn, GioCheckOut, TongTienGoc, TienGiamGia, TongThanhToan, GhiChu, TrangThaiDon, LyDoHuy) VALUES
 ('SHB-20261028-095', 'KH003', NULL, 'CL-C1', NULL, 'THE-003', '2026-10-28', '18:00:00', '20:00:00', '2026-10-28 17:45:00', 'QR-095-CLC1', NULL, NULL, 240000.00, 24000.00, 216000.00, N'Khách đặt online qua web', N'Đã thanh toán', NULL),
 ('SHB-20261025-089', 'KH001', 'NV001', 'SB7-A1', NULL, 'THE-001', '2026-10-25', '18:30:00', '20:00:00', '2026-10-25 18:15:00', 'QR-089-SB7A1', '2026-10-25 18:25:00', NULL, 525000.00, 78750.00, 446250.00, N'Đội bóng FC Sao Vàng', N'Đang sử dụng', NULL),
@@ -503,7 +540,7 @@ INSERT INTO DonDatSan (MaDatSan, MaKhachHang, MaNhanVien_Tao, MaSan, MaKhuyenMai
 ('SHB-20261022-045', 'KH004', NULL, 'PB-D1', NULL, NULL, '2026-10-22', '17:00:00', '19:00:00', '2026-10-22 16:45:00', 'QR-045-PBD1', '2026-10-22 16:55:00', '2026-10-22 19:00:00', 300000.00, 0.00, 300000.00, NULL, N'Đã hoàn thành', NULL),
 ('SHB-20261029-102', 'KH002', NULL, 'SB5-B1', NULL, NULL, '2026-10-29', '19:00:00', '20:30:00', '2026-10-29 18:45:00', 'QR-102-SB5B1', NULL, NULL, 375000.00, 0.00, 375000.00, NULL, N'Đã hủy', N'Trời mưa lớn, khách báo hủy trước 4 tiếng');
 
--- 16. HoaDon
+-- 18. HoaDon
 INSERT INTO HoaDon (MaHoaDon, MaDatSan, TongTien, PhuongThucTT, MaGiaoDich, NgayThanhToan, TrangThaiTT) VALUES
 ('HD-095', 'SHB-20261028-095', 216000.00, N'Chuyển khoản VietQR', 'VQR-20261028-8821', '2026-10-28 17:50:00', N'Đã thanh toán'),
 ('HD-089', 'SHB-20261025-089', 446250.00, N'Ví điện tử MoMo', 'MOMO-20261025-9910', '2026-10-25 18:15:00', N'Đã thanh toán'),
@@ -512,26 +549,26 @@ INSERT INTO HoaDon (MaHoaDon, MaDatSan, TongTien, PhuongThucTT, MaGiaoDich, Ngay
 ('HD-045', 'SHB-20261022-045', 300000.00, N'Chuyển khoản VietQR', 'VQR-20261022-3345', '2026-10-22 16:40:00', N'Đã thanh toán'),
 ('HD-102', 'SHB-20261029-102', 375000.00, N'Ví điện tử VNPay', 'VNP-20261029-7741', '2026-10-29 14:00:00', N'Đã hoàn tiền');
 
--- 17. DanhGia
+-- 19. DanhGia
 INSERT INTO DanhGia (MaDanhGia, MaDatSan, MaKhachHang, MaSan, SoSao, NoiDung, HinhAnh, NgayDanhGia, PhanHoiChuSan, NgayPhanHoi, TrangThai) VALUES
 ('DG-001', 'SHB-20261020-012', 'KH001', 'SB7-A1', 5, N'Mặt cỏ rất đẹp, đèn sáng, lễ tân hỗ trợ nhiệt tình!', 'review_a1.jpg', '2026-10-20 21:00:00', N'Cảm ơn bạn Minh đã ủng hộ sân A-Sport nhé!', '2026-10-20 21:30:00', N'Hiển thị'),
 ('DG-002', 'SHB-20261022-045', 'KH004', 'PB-D1', 5, N'Sân Pickleball mới tinh, độ nảy chuẩn, thoáng mát.', 'review_pbd1.jpg', '2026-10-22 20:30:00', N'Rất vui vì anh Nam hài lòng ạ!', '2026-10-22 21:00:00', N'Hiển thị'),
 ('DG-003', 'SHB-20261028-095', 'KH003', 'CL-C1', 4, N'Sân cầu lông thảm êm, nhưng giờ cao điểm bãi gửi xe hơi đông.', NULL, '2026-10-28 21:15:00', N'Cơ sở đã bố trí thêm nhân viên điều phối xe, cảm ơn góp ý của bạn Trang!', '2026-10-28 22:00:00', N'Hiển thị');
 
--- 18. BaiDangCongDong
+-- 20. BaiDangCongDong
 INSERT INTO BaiDangCongDong (MaBaiDang, MaTaiKhoan_Dang, MaDatSan, LoaiBaiDang, TieuDe, MonTheThao, TrinhDoMongMuon, SoLuongCanTuyen, MucChiaSeChiPhi, NoiDung, HinhAnh, NgayDang, TrangThai) VALUES
 ('BD-101', 'USR-9001', 'SHB-20261025-089', N'Tìm đối giao lưu', N'Tìm kèo giao lưu bóng đá sân 7 tối Chủ Nhật', N'Bóng đá', N'Trung bình khá - Vui vẻ', 7, N'Chia đều 50/50 tiền sân + nước', N'Team mình đã đặt sẵn sân A1 lúc 18h30, cần tìm 1 đội giao lưu lịch sự, không va chạm.', 'post_bd101.jpg', '2026-10-23 10:00:00', N'Đang tìm đối'),
 ('BD-102', 'USR-9003', 'SHB-20261028-095', N'Tuyển thành viên lẻ', N'Tuyển 2 bạn giao lưu cầu lông đôi nam nữ sân C1', N'Cầu lông', N'Cơ bản - Trung bình', 2, N'Chia đầu người 55k/người', N'Nhóm thiếu 2 bạn đánh đôi 18h-20h tối thứ 4, có sẵn cầu Hải Yến.', NULL, '2026-10-26 09:00:00', N'Đã đủ người'),
 ('BD-103', 'USR-9002', NULL, N'Tuyển thành viên lẻ', N'Giao lưu Pickleball trình độ Newbie - Intermediate tối thứ 5', N'Pickleball', N'Mới chơi - Trung bình', 3, N'Chia đều tiền sân', N'Cần rủ thêm 3 bạn đánh Pickleball tại A-Sport khung 19h-21h.', 'post_bd103.jpg', '2026-10-27 14:00:00', N'Đang tìm đối'),
 ('BD-104', 'USR-9004', NULL, N'Tìm đối giao lưu', N'Thiếu 1 thủ môn và 1 hậu vệ đá sân 5 A-Sport', N'Bóng đá', N'Khá', 2, N'Miễn phí tiền sân cho thủ môn', N'Anh em nào rảnh 18h tối mai qua bắt gôn giúp team mình nhé.', NULL, '2026-10-27 15:30:00', N'Đang tìm đối');
 
--- 19. YeuCauGhepTran
+-- 21. YeuCauGhepTran
 INSERT INTO YeuCauGhepTran (MaYeuCau, MaBaiDang, MaKhachHang, LoiNhan, ThoiGianGui, TrangThai) VALUES
 ('YC-001', 'BD-101', 'KH004', N'Team FC Hải Châu xin nhận kèo giao lưu tối Chủ Nhật nhé!', '2026-10-23 14:20:00', N'Đã chấp nhận'),
 ('YC-002', 'BD-102', 'KH002', N'Mình đăng ký 1 slot đánh đôi nam nữ tối thứ 4 nha.', '2026-10-26 10:15:00', N'Đã chấp nhận'),
 ('YC-003', 'BD-103', 'KH001', N'Cho mình xin 1 chân giao lưu Pickleball với ạ.', '2026-10-27 16:00:00', N'Chờ duyệt');
 
--- 20. BaoCaoViPham
+-- 22. BaoCaoViPham
 INSERT INTO BaoCaoViPham (MaBaoCao, MaBaiDang, MaTaiKhoan_BaoCao, MaAdmin_XuLy, LyDoViPham, MoTaChiTiet, BangChungHinhAnh, HuongXuLy, TrangThai) VALUES
 ('BC-001', 'BD-104', 'USR-9002', NULL, N'Đăng sai chuyên mục / Quảng cáo', N'Bài đăng kèm link nhóm cá cược ngoài nền tảng ở phần bình luận.', 'evidence_bc001.jpg', NULL, N'Chờ xử lý');
 GO
@@ -937,9 +974,12 @@ GO
 -- MỤC 3.4: TRUY VẤN DỮ LIỆU & KIỂM THỬ HÀM, THỦ TỤC, TRIGGER
 -- -----------------------------------------------------------------------------------------
 
--- [TRUY VẤN 1]: Danh sách sân thể thao kèm cơ sở, loại sân và trạng thái
+-- [TRUY VẤN 1]: Danh sách sân thể thao kèm cơ sở, địa chỉ chuẩn hóa (Phường/Xã, Tỉnh/Thành), loại sân và trạng thái
 SELECT 
     cs.TenCoSo,
+    cs.DiaChiChiTiet,
+    px.TenPhuongXa,
+    tt.TenTinhThanh,
     s.MaSan,
     s.TenSan,
     ls.MonTheThao,
@@ -947,9 +987,22 @@ SELECT
     s.TrangThai
 FROM SanTheThao s
 JOIN CoSoSan cs ON s.MaCoSo = cs.MaCoSo
+JOIN PhuongXa px ON cs.MaPhuongXa = px.MaPhuongXa
+JOIN TinhThanh tt ON px.MaTinhThanh = tt.MaTinhThanh
 JOIN LoaiSan ls ON s.MaLoaiSan = ls.MaLoaiSan;
 
--- [TRUY VẤN 2]: Bảng xếp hạng Khách hàng kèm Tổng chi tiêu và mức giảm VIP (gọi Hàm 1 & Hàm 2)
+-- [TRUY VẤN 2]: Lọc cơ sở sân theo Tỉnh / Thành phố (Kiểm thử chuẩn hóa địa chỉ)
+SELECT 
+    cs.MaCoSo,
+    cs.TenCoSo,
+    cs.DiaChiChiTiet + N', ' + px.TenPhuongXa + N', ' + tt.TenTinhThanh AS DiaChiDayDu,
+    cs.TrangThaiDuyet
+FROM CoSoSan cs
+JOIN PhuongXa px ON cs.MaPhuongXa = px.MaPhuongXa
+JOIN TinhThanh tt ON px.MaTinhThanh = tt.MaTinhThanh
+WHERE tt.MaTinhThanh = 'TT-DN';
+
+-- [TRUY VẤN 3]: Bảng xếp hạng Khách hàng kèm Tổng chi tiêu và mức giảm VIP (gọi Hàm 1 & Hàm 2)
 SELECT 
     kh.MaKhachHang,
     kh.HoTen,
@@ -960,7 +1013,7 @@ SELECT
 FROM KhachHang kh
 ORDER BY TongChiTieuTichLuy DESC;
 
--- [TRUY VẤN 3]: Tìm sân trống tại cơ sở A-Sport ngày 2026-10-25 khung 18:30 - 20:00 (gọi Hàm 3)
+-- [TRUY VẤN 4]: Tìm sân trống tại cơ sở A-Sport ngày 2026-10-25 khung 18:30 - 20:00 (gọi Hàm 3)
 SELECT * FROM dbo.fn_TimSanTrongTheoKhungGio('AS-MYDINH-01', '2026-10-25', '18:30:00', '20:00:00');
 
 -- [KIỂM THỬ THỦ TỤC 1]: Đăng nhập tài khoản Admin
