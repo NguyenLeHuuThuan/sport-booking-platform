@@ -33,11 +33,16 @@ public class CoSoSan {
     @JoinColumn(name = "MaAdmin_Duyet")
     private TaiKhoan adminDuyet;
 
+    /** Phường/Xã (FK → PhuongXa) — địa chỉ chuẩn hóa */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "MaPhuongXa", nullable = false)
+    private PhuongXa phuongXa;
+
     @Column(name = "TenCoSo", length = 150, nullable = false)
     private String tenCoSo;
 
-    @Column(name = "DiaChi", length = 255, nullable = false)
-    private String diaChi;
+    @Column(name = "DiaChiChiTiet", length = 255, nullable = false)
+    private String diaChiChiTiet;
 
     @Column(name = "SoDienThoai", length = 15, nullable = false)
     private String soDienThoai;
