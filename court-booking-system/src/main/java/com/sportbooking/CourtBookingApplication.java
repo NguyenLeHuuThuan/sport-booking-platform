@@ -21,15 +21,6 @@ public class CourtBookingApplication {
 				System.out.println("=============================================");
 				System.out.println(">>> 1. DATABASE SPRING BOOT DANG KET NOI: " + conn.getCatalog());
 				System.out.println(">>> 2. USER DANG DUNG: " + conn.getMetaData().getUserName());
-
-				// Chạy lệnh đếm trực tiếp bằng JDBC thuần:
-				try (java.sql.Statement stmt = conn.createStatement();
-				     java.sql.ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM dbo.SanTheThao")) {
-					if (rs.next()) {
-						System.out.println(">>> 3. SO DONG THUC TE TAI dbo.SanTheThao: " + rs.getInt(1));
-					}
-				}
-				System.out.println("=============================================");
 			}
 		};
 	}

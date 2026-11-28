@@ -36,7 +36,8 @@ public class SanTheThaoService {
                     .name(court.getTenSan())
                     .sportType(court.getLoaiSan() != null ? court.getLoaiSan().getMonTheThao() : "Khác")
                     .facilityName(court.getCoSoSan() != null ? court.getCoSoSan().getTenCoSo() : "")
-                    .address(court.getCoSoSan() != null ? court.getCoSoSan().getDiaChi() : "")
+                    .address(court.getCoSoSan() != null && court.getCoSoSan().getPhuongXa() != null
+                            ? court.getCoSoSan().getPhuongXa().getTenPhuongXa() : "")
                     .price(court.getGiaThueThamKhao())
                     .status(court.getTrangThai())
                     .image(court.getHinhAnh())

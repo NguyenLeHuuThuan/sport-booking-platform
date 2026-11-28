@@ -45,6 +45,11 @@ const CourtCard = ({ court }) => {
                     src={imageUrl}
                     alt={courtName}
                     className="w-full h-full object-cover"
+                    onError={(e) => {
+                        // Nếu ảnh bị lỗi hoặc không tải được, tự động chuyển về ảnh dự phòng chất lượng cao
+                        e.target.onerror = null;
+                        e.target.src = DEFAULT_IMAGE;
+                    }}
                 />
 
                 {/* Badge góc trên bên trái */}
@@ -53,9 +58,8 @@ const CourtCard = ({ court }) => {
                         <span className="w-1.5 h-1.5 rounded-full bg-[#146C43]"></span>
                         {sport}
                     </span>
-                    <span className={`text-xs font-medium px-2.5 py-1 rounded-full flex items-center gap-1 shadow-sm ${
-                        status === 'Bảo trì' ? 'bg-amber-600 text-white' : 'bg-[#146C43] text-white'
-                    }`}>
+                    <span className={`text-xs font-medium px-2.5 py-1 rounded-full flex items-center gap-1 shadow-sm ${status === 'Bảo trì' ? 'bg-amber-600 text-white' : 'bg-[#146C43] text-white'
+                        }`}>
                         <span className="w-1.5 h-1.5 rounded-full bg-green-300 animate-pulse"></span>
                         {status === 'Bảo trì' ? 'Đang bảo trì' : 'Đang hoạt động'}
                     </span>
