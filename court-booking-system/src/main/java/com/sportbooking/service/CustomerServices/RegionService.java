@@ -1,8 +1,7 @@
 package com.sportbooking.service.CustomerServices;
 
 import com.sportbooking.dto.CustomerDTOs.KhuVucSanDTO;
-import com.sportbooking.model.CoSoSan;
-import com.sportbooking.repository.CustomerRepositories.CoSoSanRepository;
+import com.sportbooking.repository.CustomerRepositories.tinhThanhRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -12,14 +11,14 @@ import java.util.List;
 public class RegionService {
 
     @Autowired
-    private CoSoSanRepository coSoSanRepository;
+    private tinhThanhRepository coSoSanRepository;
 
     public List<KhuVucSanDTO> getRegions(){
-        return coSoSanRepository.findAll()
+        return coSoSanRepository.findCities()
                 .stream()
-                .map(coso -> new KhuVucSanDTO(coso.getDiaChi()))
+                .map(thanhPho -> KhuVucSanDTO.builder()
+                        .regionName(thanhPho)
+                        .build())
                 .toList();
     }
-
-
 }

@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import {
-  Search, MapPin, Zap, ShieldCheck, Filter, RotateCcw,
-  Sun, Sunset, Moon, ArrowUpDown, Loader2, AlertCircle
+  Search, MapPin, Zap, ShieldCheck, RotateCcw,
+  Sun, Sunset, Moon, ArrowUpDown, AlertCircle
 } from 'lucide-react';
 import CourtCard from '../components/CourtCardCustomer';
 
@@ -26,6 +26,7 @@ const TIME_SLOTS = [
 const HomePage = () => {
   // State lưu trữ dữ liệu từ API Backend
   const [courts, setCourts] = useState([]);
+  const [regions, setRegions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -53,8 +54,30 @@ const HomePage = () => {
     }
   };
 
+  // Hàm gọi API lấy danh sách khu vực (tỉnh/thành phố) từ Backend
+  const fetchRegion = async () => {
+    try {
+      const response = await axios.get("http://localhost:8080/api/regions");
+      const data = Array.isArray(response.data) ? response.data : [];
+
+      // Lọc bỏ trùng lặp và tương thích cả DTO Object ({ regionName: '...' }) lẫn mảng String
+      const regionNames = Array.from(
+        new Set(
+          data
+            .map((item) => (typeof item === 'string' ? item : item?.regionName || item?.tenTinhThanh || item?.name))
+            .filter(Boolean)
+        )
+      );
+
+      setRegions(regionNames);
+    } catch (error) {
+      console.error("Lỗi khi tải khu vực từ API:", error);
+    }
+  };
+
   useEffect(() => {
     fetchCourts();
+    fetchRegion();
   }, []);
 
   const handleResetFilter = () => {
@@ -159,9 +182,11 @@ const HomePage = () => {
               className="w-full pl-11 pr-8 py-3 bg-[#F8FAFC] border border-gray-200/70 rounded-xl text-sm font-medium text-gray-700 focus:outline-none focus:border-[#146C43] cursor-pointer"
             >
               <option value="Tất cả khu vực">Tất cả khu vực (Hà Nội, Đà Nẵng, TP.HCM)</option>
-              <option value="Hà Nội">Hà Nội</option>
-              <option value="Đà Nẵng">Đà Nẵng</option>
-              <option value="Hồ Chí Minh">TP. Hồ Chí Minh</option>
+
+              {regions.map((regionName) => (
+                <option key={regionName} value={regionName}>{regionName}</option>
+              ))}
+
             </select>
           </div>
         </div>
@@ -179,11 +204,10 @@ const HomePage = () => {
                   key={sport}
                   type="button"
                   onClick={() => setSelectedSport(sport)}
-                  className={`px-4 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                    isSelected
+                  className={`px-4 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer ${isSelected
                       ? 'bg-[#146C43] text-white shadow-sm'
                       : 'bg-[#F8FAFC] text-gray-600 hover:bg-gray-100 border border-gray-200/60'
-                  }`}
+                    }`}
                 >
                   {sport}
                 </button>
@@ -206,11 +230,10 @@ const HomePage = () => {
                     key={price}
                     type="button"
                     onClick={() => setSelectedPrice(price === selectedPrice ? '' : price)}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-medium transition cursor-pointer ${
-                      selectedPrice === price
+                    className={`px-3.5 py-2 rounded-xl text-xs font-medium transition cursor-pointer ${selectedPrice === price
                         ? 'bg-[#E8F5E9] text-[#146C43] border border-[#146C43]/30 font-semibold'
                         : 'bg-[#F8FAFC] text-gray-600 hover:bg-gray-100'
-                    }`}
+                      }`}
                   >
                     {price}
                   </button>
@@ -229,11 +252,10 @@ const HomePage = () => {
                     key={label}
                     type="button"
                     onClick={() => setSelectedTime(label === selectedTime ? '' : label)}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${
-                      selectedTime === label
+                    className={`px-3.5 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${selectedTime === label
                         ? 'bg-[#E8F5E9] text-[#146C43] border border-[#146C43]/30 font-semibold'
                         : 'bg-[#F8FAFC] text-gray-600 hover:bg-gray-100'
-                    }`}
+                      }`}
                   >
                     <Icon className="w-3.5 h-3.5" />
                     <span>{label}</span>
