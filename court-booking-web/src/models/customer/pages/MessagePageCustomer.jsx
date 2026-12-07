@@ -2,6 +2,8 @@ import { useState } from 'react';
 import ChatSidebarCustomer from '../components/ChatSidebarCustomer';
 import ChatWindowCustomer from '../components/ChatWindowCustomer';
 import ChatInfoPanelCustomer from '../components/ChatInfoPanelCustomer';
+import RequireLoginNoticeCustomer from '../components/RequireLoginNoticeCustomer';
+import { authService } from '../../auth/services/authService';
 
 const INITIAL_CONVERSATIONS = [
     {
@@ -128,6 +130,12 @@ const MessagePageCustomer = () => {
     const [conversations, setConversations] = useState(INITIAL_CONVERSATIONS);
     const [selectedId, setSelectedId] = useState(INITIAL_CONVERSATIONS[0].id);
     const [showInfoPanel, setShowInfoPanel] = useState(true);
+
+    // Kiểm tra trạng thái đăng nhập: nếu chưa đăng nhập thì hiển thị thông báo "Bạn chưa có tài khoản"
+    const currentUser = authService.getCurrentUser();
+    if (!currentUser) {
+        return <RequireLoginNoticeCustomer />;
+    }
 
     const selectedConversation = conversations.find((c) => c.id === selectedId);
 

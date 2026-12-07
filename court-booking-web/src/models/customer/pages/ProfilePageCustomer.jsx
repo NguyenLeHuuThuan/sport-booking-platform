@@ -3,15 +3,14 @@ import { X, Lock, Image as ImageIcon } from 'lucide-react';
 import ProfileBannerCustomer from '../components/ProfileBannerCustomer';
 import ProfileFormCustomer from '../components/ProfileFormCustomer';
 import ProfileStatsCustomer from '../components/ProfileStatsCustomer';
+import RequireLoginNoticeCustomer from '../components/RequireLoginNoticeCustomer';
+import { authService } from '../../auth/services/authService';
 import {
     getCustomerProfile,
     updateCustomerProfile,
     changeCustomerPassword,
     updateCustomerAvatar,
 } from '../services/profileService';
-
-// demo maKH sẵn có (vì phần đăng nhập chưa hoàn thiện nên gán tạm mã khách hàng KH001 để test)
-const DEMO_MA_KH = 'KH001';
 
 // State khởi tạo mặc định trước khi API trả dữ liệu về
 const INITIAL_PROFILE = {
@@ -70,6 +69,11 @@ const mapDtoToProfileState = (data) => ({
 });
 
 const ProfilePageCustomer = () => {
+    // Lấy thông tin tài khoản đang đăng nhập từ localStorage thông qua authService
+    const currentUser = authService.getCurrentUser();
+    // Lấy mã khách hàng (maKhachHang) do Backend trả về khi đăng nhập thành công
+    const maKH = currentUser?.maKhachHang || '';
+
     const [formData, setFormData] = useState(INITIAL_PROFILE);
     const [savedProfile, setSavedProfile] = useState(INITIAL_PROFILE);
     const [isEditing, setIsEditing] = useState(false);
@@ -89,12 +93,17 @@ const ProfilePageCustomer = () => {
     const [avatarInput, setAvatarInput] = useState('');
     const [isUpdatingAvatar, setIsUpdatingAvatar] = useState(false);
 
-    // Tải thông tin hồ sơ khách hàng khi vào trang
+    // Tải thông tin hồ sơ khách hàng khi vào trang dựa theo maKH đã đăng nhập
     useEffect(() => {
+        if (!maKH) {
+            console.warn('Chưa tìm thấy mã khách hàng (maKhachHang) trong phiên đăng nhập.');
+            return;
+        }
+
         const fetchProfile = async () => {
             try {
-                // demo maKH sẵn có
-                const data = await getCustomerProfile(DEMO_MA_KH);
+                // Gọi API lấy hồ sơ chi tiết theo mã khách hàng đang đăng nhập
+                const data = await getCustomerProfile(maKH);
                 const profileData = mapDtoToProfileState(data);
                 setFormData(profileData);
                 setSavedProfile(profileData);
@@ -103,7 +112,7 @@ const ProfilePageCustomer = () => {
             }
         };
         fetchProfile();
-    }, []);
+    }, [maKH]);
 
     // Kiểm tra hợp lệ dữ liệu cá nhân trước khi gọi API lưu
     const validateProfile = () => {
@@ -124,12 +133,16 @@ const ProfilePageCustomer = () => {
 
     // Lưu thông tin hồ sơ đã chỉnh sửa xuống Backend
     const handleSave = async () => {
+        if (!maKH) {
+            alert('Vui lòng đăng nhập bằng tài khoản khách hàng để cập nhật hồ sơ.');
+            return;
+        }
         if (!validateProfile()) return;
 
         setIsSaving(true);
         try {
             const payload = {
-                maKhachHang: DEMO_MA_KH, // demo maKH sẵn có
+                maKhachHang: maKH, // Sử dụng mã khách hàng từ phiên đăng nhập
                 name: formData.fullName.trim(),
                 phoneNumber: formData.phone.trim(),
                 email: formData.email.trim(),
@@ -178,7 +191,7 @@ const ProfilePageCustomer = () => {
         setIsChangingPassword(true);
         try {
             await changeCustomerPassword({
-                maKhachHang: DEMO_MA_KH, // demo maKH sẵn có
+                maKhachHang: maKH, // Sử dụng mã khách hàng từ phiên đăng nhập
                 currentPassword: passwordForm.currentPassword,
                 newPassword: passwordForm.newPassword,
             });
@@ -203,7 +216,8 @@ const ProfilePageCustomer = () => {
 
         setIsUpdatingAvatar(true);
         try {
-            const res = await updateCustomerAvatar(DEMO_MA_KH, avatarInput.trim());
+            // Cập nhật ảnh đại diện cho đúng khách hàng đang đăng nhập
+            const res = await updateCustomerAvatar(maKH, avatarInput.trim());
             setFormData((prev) => ({ ...prev, avatar: res.avatar }));
             setSavedProfile((prev) => ({ ...prev, avatar: res.avatar }));
             alert('Cập nhật ảnh đại diện thành công!');
@@ -215,6 +229,11 @@ const ProfilePageCustomer = () => {
             setIsUpdatingAvatar(false);
         }
     };
+
+    // Nếu chưa đăng nhập thì hiển thị thông báo "Bạn chưa có tài khoản"
+    if (!currentUser) {
+        return <RequireLoginNoticeCustomer />;
+    }
 
     return (
         <div className="max-w-7xl mx-auto">
@@ -250,7 +269,8 @@ const ProfilePageCustomer = () => {
                 </div>
 
                 <div className="lg:col-span-4">
-                    <ProfileStatsCustomer stats={formData} maKH={DEMO_MA_KH} />
+                    {/* Truyền maKH đang đăng nhập để lưu cấu hình thông báo riêng cho từng khách hàng */}
+                    <ProfileStatsCustomer stats={formData} maKH={maKH} />
                 </div>
             </div>
 
