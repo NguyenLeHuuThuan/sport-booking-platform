@@ -1,21 +1,22 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import ProfileBannerCustomer from '../components/ProfileBannerCustomer';
 import ProfileFormCustomer from '../components/ProfileFormCustomer';
 import ProfileStatsCustomer from '../components/ProfileStatsCustomer';
+import { getCustomerProfile } from '../services/profileService';
 
 const INITIAL_PROFILE = {
-    fullName: 'Nguyễn Văn Minh',
-    nickname: 'Minh Leo (#10)',
-    phone: '0988 123 456',
-    email: 'minh.nguyen@email.com',
+    fullName: '',
+    nickname: '',
+    phone: '',
+    email: '',
     membership: 'Hội Viên Vàng (Gold)',
     roleTag: 'Cầu thủ năng động',
     location: 'Q. Cầu Giấy, Hà Nội',
     joinedDate: 'Tham gia từ T10/2023',
     avatar:
         'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=300&q=80',
-    favoriteSports: ['⚽ Bóng đá sân 7', '🏸 Cầu lông', '🎾 Pickleball'],
-    skillLevel: 'Trung bình - Khá (3.0 - 3.5 DUPR/NTRP)',
+    favoriteSports: [],
+    skillLevel: '',
     bioNote:
         'Thường sinh hoạt sân cỏ nhân tạo khu vực Cầu Giấy - Mỹ Đình vào các buổi tối thứ 3, 5, 7. Sẵn sàng giao lưu các đội bóng phong trào văn minh, không chơi thô bạo.',
 };
@@ -23,6 +24,35 @@ const INITIAL_PROFILE = {
 const ProfilePageCustomer = () => {
     const [formData, setFormData] = useState(INITIAL_PROFILE);
     const [isEditing, setIsEditing] = useState(false);
+
+    useEffect(() => {
+        const fetchProfile = async () => {
+            try {
+                const data = await getCustomerProfile("KH001");
+
+                setFormData({
+                    fullName: data.Name || '',
+                    nickname: data.NickName || '',
+                    phone: data.PhoneNumber || '',
+                    email: data.Email || '',
+                    favoriteSports: data.favouriteSport
+                        ? data.favouriteSport.split(',').map(item => item.trim()) : [],
+                    skillLevel: data.level || '',
+
+                    // dữ liệu chưa có từ API thì để tạm
+                    membership: 'Hội Viên Vàng (Gold)',
+                    roleTag: 'Cầu thủ năng động',
+                    location: '',
+                    joinedDate: '',
+                    avatar: '',
+                    bioNote: '',
+                });
+            } catch (error) {
+                console.error(error);
+            }
+        };
+        fetchProfile();
+    }, []);
 
     const handleSave = () => {
         setIsEditing(false);
@@ -61,5 +91,7 @@ const ProfilePageCustomer = () => {
         </div>
     );
 };
+
+
 
 export default ProfilePageCustomer;
