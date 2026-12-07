@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { ScanLine, CalendarClock, Activity, Hourglass, Wallet, SearchX } from 'lucide-react';
 import PageHeaderStaff from '../components/PageHeaderStaff';
@@ -11,7 +11,6 @@ import { useNow } from '../hooks/useNowStaff';
 import {
     BOOKING_STATUS,
     HINT_TONE,
-    TIME_SLOTS,
     bookingMatches,
     displayTime,
     formatPrice,
@@ -25,6 +24,9 @@ import {
     maskPhone,
     toDateKey,
 } from '../services/scheduleServiceStaff';
+
+const RELOAD_INTERVAL_MS = 30000;
+const SEARCH_DELAY_MS = 400;
 
 const FILTERS = [
     { key: 'all', label: 'Tất cả' },
@@ -58,8 +60,6 @@ const matchFilter = (booking, key, now) => {
 
 const BookingRow = ({ booking, courtName, active, now, showDate, onSelect }) => {
     const hint = getTimingHint(booking, now);
-    const first = TIME_SLOTS[booking.slotIndexes[0]];
-    const last = TIME_SLOTS[booking.slotIndexes[booking.slotIndexes.length - 1]];
 
     return (
         <button
@@ -69,8 +69,8 @@ const BookingRow = ({ booking, courtName, active, now, showDate, onSelect }) => 
                 }`}
         >
             <div className="text-center rounded-lg bg-[#F3F6FA] py-1.5">
-                <p className="text-sm font-semibold text-gray-900 tabular-nums">{first.start}</p>
-                <p className="text-[11px] text-gray-500 tabular-nums">{displayTime(last.end)}</p>
+                <p className="text-sm font-semibold text-gray-900 tabular-nums">{booking.startTime}</p>
+                <p className="text-[11px] text-gray-500 tabular-nums">{displayTime(booking.endTime)}</p>
             </div>
             <div className="min-w-0">
                 <p className="text-sm font-semibold text-gray-900 truncate">{booking.customer}</p>
@@ -93,14 +93,37 @@ const BookingRow = ({ booking, courtName, active, now, showDate, onSelect }) => 
 
 const CheckinPageStaff = () => {
     const location = useLocation();
-    const { courts, bookings, checkIn, collectPayment, finishBooking, cancelBooking, pushToast } = useStaffData();
+    const { courts, bookings, loadBookings, searchBookings, checkIn, collectPayment, finishBooking, cancelBooking, pushToast } =
+        useStaffData();
     const now = useNow(15000);
     const [query, setQuery] = useState('');
     const [filter, setFilter] = useState('all');
     const [selectedId, setSelectedId] = useState(() => location.state?.bookingId ?? null);
+    const [busy, setBusy] = useState(false);
 
     const todayKey = toDateKey(now);
     const keyword = query.trim();
+
+    // Tải đơn hôm nay và tự cập nhật định kỳ
+    useEffect(() => {
+        const load = () => loadBookings(todayKey).catch((error) => pushToast(error.message, 'error'));
+        load();
+        const timer = setInterval(load, RELOAD_INTERVAL_MS);
+        return () => clearInterval(timer);
+    }, [todayKey, loadBookings, pushToast]);
+
+    // Mở từ trang khác với 1 mã đơn chưa có trong dữ liệu đã tải (ví dụ đơn ngày khác) -> tìm trên máy chủ
+    const openedId = location.state?.bookingId;
+    useEffect(() => {
+        if (openedId) searchBookings(openedId).catch(() => {});
+    }, [openedId, searchBookings]);
+
+    // Gõ từ khóa: tìm trên máy chủ (mọi ngày), kết quả được gộp vào danh sách đơn
+    useEffect(() => {
+        if (keyword.length < 2) return undefined;
+        const timer = setTimeout(() => searchBookings(keyword).catch(() => {}), SEARCH_DELAY_MS);
+        return () => clearTimeout(timer);
+    }, [keyword, searchBookings]);
     const courtName = (id) => courts.find((c) => c.id === id)?.name ?? id;
 
     // Có từ khóa: tìm trong mọi ngày; không có: chỉ hiện đơn hôm nay
@@ -121,11 +144,31 @@ const CheckinPageStaff = () => {
         ? bookings.filter((b) => b.phone === selected.phone && b.status !== BOOKING_STATUS.DA_HUY).length
         : 0;
 
-    // Nhấn Enter (hoặc máy quét mã gửi Enter) -> mở đơn đầu tiên tìm được
-    const handleSearch = (e) => {
+    // Nhấn Enter (hoặc máy quét mã gửi Enter) -> tìm trên máy chủ rồi mở đơn đầu tiên tìm được
+    const handleSearch = async (e) => {
         e.preventDefault();
-        if (list.length > 0) setSelectedId(list[0].id);
-        else pushToast('Không tìm thấy đơn phù hợp', 'error');
+        if (!keyword) return;
+        try {
+            const found = await searchBookings(keyword);
+            const first = list[0] ?? found[0];
+            if (first) setSelectedId(first.id);
+            else pushToast('Không tìm thấy đơn phù hợp', 'error');
+        } catch (error) {
+            pushToast(error.message, 'error');
+        }
+    };
+
+    // Chạy 1 thao tác trên đơn: khóa nút trong lúc chờ máy chủ, báo kết quả bằng toast
+    const runAction = async (action, successMessage, tone = 'success') => {
+        setBusy(true);
+        try {
+            await action();
+            pushToast(successMessage, tone);
+        } catch (error) {
+            pushToast(error.message, 'error');
+        } finally {
+            setBusy(false);
+        }
     };
 
     return (
@@ -208,23 +251,21 @@ const CheckinPageStaff = () => {
                             courtName={courtName(selected.courtId)}
                             now={now}
                             visitCount={visitCount}
+                            busy={busy}
                             onClose={() => setSelectedId(null)}
-                            onCheckIn={(amount, method) => {
-                                checkIn(selected, { amount, method });
-                                pushToast(`Đã check-in ${selected.code} · ${courtName(selected.courtId)}`);
-                            }}
-                            onCollect={(amount, method) => {
-                                collectPayment(selected, amount, method);
-                                pushToast(`Đã thu ${formatPrice(amount)} cho ${selected.code}`);
-                            }}
-                            onFinish={() => {
-                                finishBooking(selected);
-                                pushToast(`${courtName(selected.courtId)} đã trả sân`);
-                            }}
-                            onCancel={(reason) => {
-                                cancelBooking(selected, reason);
-                                pushToast(`Đã hủy đơn ${selected.code}`, 'info');
-                            }}
+                            onCheckIn={(collect, method) =>
+                                runAction(
+                                    () => checkIn(selected, { collect, method }),
+                                    `Đã check-in ${selected.code} · ${courtName(selected.courtId)}`
+                                )
+                            }
+                            onCollect={(method) =>
+                                runAction(() => collectPayment(selected, method), `Đã thu ${formatPrice(getRemaining(selected))} cho ${selected.code}`)
+                            }
+                            onFinish={(method) =>
+                                runAction(() => finishBooking(selected, method), `${courtName(selected.courtId)} đã trả sân`)
+                            }
+                            onCancel={(reason) => runAction(() => cancelBooking(selected, reason), `Đã hủy đơn ${selected.code}`, 'info')}
                         />
                     ) : (
                         <div className={`${CARD} px-6 py-12 text-center`}>

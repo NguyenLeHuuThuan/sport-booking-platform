@@ -1,8 +1,9 @@
 // ===== Lịch sân & đơn đặt của phân hệ Nhân viên =====
-// Dữ liệu trong file là DỮ LIỆU MẪU để dựng giao diện. Khi có API Backend,
-// thay createSeedData() bằng lời gọi axios và giữ nguyên các hàm tiện ích.
+// Danh mục, hàm tiện ích hiển thị và cách tính giá tạm trên lưới lịch sân.
+// Dữ liệu thật lấy từ Backend qua staffApiService.js.
 
 // ---------- Danh mục ----------
+// Lưới lịch sân chia theo các khung 1 tiếng 30 phút. Đơn đặt tại quầy là 1 hoặc nhiều khung liền nhau.
 export const TIME_SLOTS = [
     { id: 's0600', start: '06:00', end: '07:30' },
     { id: 's0730', start: '07:30', end: '09:00' },
@@ -23,12 +24,14 @@ export const COURT_TYPES = [
     { key: 'san5', label: 'Sân 5 người' },
     { key: 'caulong', label: 'Cầu lông' },
     { key: 'pickleball', label: 'Pickleball' },
+    { key: 'tennis', label: 'Tennis' },
 ];
 
 // Trạng thái hiển thị của 1 ô trên lưới lịch sân
 export const SLOT_STATUS = {
     TRONG: 'trong',
     DA_QUA: 'da_qua',
+    NGOAI_GIO: 'ngoai_gio', // Khung giờ nằm ngoài giờ mở cửa của cơ sở
     DAT_TRUOC: 'dat_truoc',
     DANG_SU_DUNG: 'dang_su_dung',
     HOAN_THANH: 'hoan_thanh',
@@ -41,8 +44,7 @@ export const STATUS_LEGEND = [
     { key: SLOT_STATUS.TRONG, label: 'Trống (Sẵn sàng)', dot: 'bg-[#6FCF97]' },
     { key: SLOT_STATUS.DAT_TRUOC, label: 'Đã đặt trước', dot: 'bg-[#4B5563]' },
     { key: SLOT_STATUS.DANG_SU_DUNG, label: 'Đang sử dụng', dot: 'bg-[#34C38F]' },
-    { key: SLOT_STATUS.GIU_TAM, label: 'Giữ tạm (10p)', dot: 'bg-[#C3CCDA]' },
-    { key: SLOT_STATUS.BAO_TRI, label: 'Bảo trì / Khóa', dot: 'bg-[#C81E1E]' },
+    { key: SLOT_STATUS.BAO_TRI, label: 'Bảo trì', dot: 'bg-[#C81E1E]' },
 ];
 
 // Trạng thái của 1 đơn đặt sân
@@ -73,13 +75,30 @@ export const BLOCK_TYPE_LABEL = {
     [BLOCK_TYPE.KHOA]: 'Khóa nội bộ',
 };
 
+// Hình thức thu tiền tại quầy. `value` là giá trị lưu vào cột HoaDon.PhuongThucTT.
 export const PAYMENT_METHODS = [
-    { key: 'tien_mat', label: 'Tiền mặt' },
-    { key: 'chuyen_khoan', label: 'Chuyển khoản' },
-    { key: 'qr', label: 'Quét QR' },
+    { key: 'tien_mat', label: 'Tiền mặt', value: 'Tiền mặt tại quầy' },
+    { key: 'chuyen_khoan', label: 'Chuyển khoản', value: 'Chuyển khoản ngân hàng' },
+    { key: 'qr', label: 'Quét QR', value: 'Chuyển khoản VietQR' },
 ];
 
-export const PAYMENT_METHOD_LABEL = Object.fromEntries(PAYMENT_METHODS.map((m) => [m.key, m.label]));
+export const PAYMENT_METHOD_LABEL = {
+    ...Object.fromEntries(PAYMENT_METHODS.map((m) => [m.key, m.label])),
+    online: 'Thanh toán online',
+};
+
+// Giá trị gửi lên Backend cho 1 hình thức thanh toán
+export const toPaymentValue = (key) => PAYMENT_METHODS.find((m) => m.key === key)?.value ?? PAYMENT_METHODS[0].value;
+
+// Đổi giá trị PhuongThucTT trong CSDL về hình thức hiển thị (ví MoMo, VNPay... là thanh toán online)
+export const toPaymentKey = (value = '') => {
+    const text = value.toLowerCase();
+    if (!text) return null;
+    if (text.includes('tiền mặt')) return 'tien_mat';
+    if (text.includes('qr')) return 'qr';
+    if (text.includes('chuyển khoản')) return 'chuyen_khoan';
+    return 'online';
+};
 
 export const BOOKING_SOURCE_LABEL = {
     app: 'App SportHub',
@@ -126,10 +145,27 @@ export const atTime = (dateKey, hhmm) => {
 export const getSlotStart = (dateKey, slotIndex) => atTime(dateKey, TIME_SLOTS[slotIndex].start);
 export const getSlotEnd = (dateKey, slotIndex) => atTime(dateKey, TIME_SLOTS[slotIndex].end);
 
-// slotIndexes của đơn luôn được sắp xếp tăng dần
-export const getBookingStart = (booking) => getSlotStart(booking.dateKey, booking.slotIndexes[0]);
-export const getBookingEnd = (booking) =>
-    getSlotEnd(booking.dateKey, booking.slotIndexes[booking.slotIndexes.length - 1]);
+// Giờ bắt đầu / kết thúc thật của đơn (đơn đặt online có thể lệch so với các khung trên lưới)
+export const getBookingStart = (booking) => atTime(booking.dateKey, booking.startTime);
+export const getBookingEnd = (booking) => atTime(booking.dateKey, booking.endTime);
+
+// Nhãn giờ của đơn, ví dụ "18:30 - 20:00"
+export const formatBookingTime = (booking) => `${booking.startTime} - ${displayTime(booking.endTime)}`;
+
+// Các khung trên lưới có giao với khoảng [startTime, endTime)
+export const getOverlappingSlots = (startTime, endTime) => {
+    const start = toMinutes(startTime);
+    const end = toMinutes(endTime);
+    return TIME_SLOTS.map((slot, i) => (toMinutes(slot.start) < end && toMinutes(slot.end) > start ? i : -1)).filter(
+        (i) => i >= 0
+    );
+};
+
+// Các khung đã chọn có liền nhau không (đơn tại quầy chỉ gồm 1 khoảng giờ liên tục)
+export const areSlotsContiguous = (slotIndexes) => {
+    const sorted = [...slotIndexes].sort((a, b) => a - b);
+    return sorted.every((value, i) => i === 0 || TIME_SLOTS[value].start === TIME_SLOTS[sorted[i - 1]].end);
+};
 
 // Chỉ số khung giờ đang diễn ra (-1 nếu ngoài giờ hoạt động)
 export const getCurrentSlotIndex = (now) => {
@@ -236,12 +272,15 @@ export const bookingMatches = (booking, keyword) =>
     matchesKeyword([booking.id, booking.customer, booking.phone], keyword);
 
 // ---------- Thanh toán ----------
-export const getRemaining = (booking) => Math.max(0, booking.total - booking.paid);
+// Đơn đã hủy thì không còn phải thu tiền
+export const getRemaining = (booking) =>
+    booking.status === BOOKING_STATUS.DA_HUY ? 0 : Math.max(0, booking.total - booking.paid);
 
 export const getPaymentLabel = (booking) => {
-    if (booking.fixed && booking.status === BOOKING_STATUS.CHO_NHAN_SAN) return 'Cố định tháng';
+    if (booking.refunded) return 'Đã hoàn tiền';
     if (booking.paid >= booking.total) return 'Đã thanh toán';
-    if (booking.paid > 0) return `Đã cọc ${Math.round((booking.paid / booking.total) * 100)}%`;
+    if (booking.status === BOOKING_STATUS.DA_HUY) return 'Không thu (đơn đã hủy)';
+    if (booking.paid > 0) return `Đã thu ${formatPrice(booking.paid)}`;
     return 'Chưa thanh toán';
 };
 
@@ -270,7 +309,51 @@ export const getTimingHint = (booking, now) => {
     return { text: 'Khách không đến', tone: 'danger' };
 };
 
+// ---------- Giá sân (cùng quy tắc với Backend, dùng để hiện giá tạm trên lưới) ----------
+// Mỗi phút tính theo khung giá chứa nó. "Ngày thường" áp dụng thứ 2 - thứ 6, "Cuối tuần" áp dụng thứ 7 - Chủ Nhật,
+// "Giờ vàng" áp dụng mọi ngày, "Ngày lễ" chưa áp dụng. Khung chồng nhau thì ưu tiên Cuối tuần > Giờ vàng > Ngày thường.
+// Phút không thuộc khung nào tính theo giá thuê tham khảo. Số tiền chính xác của đơn luôn lấy từ API báo giá.
+const PRICE_PRIORITY = { 'Cuối tuần': 1, 'Giờ vàng': 2, 'Ngày thường': 3 };
+
+const appliesOnDay = (kind, weekend) => {
+    if (kind === 'Cuối tuần') return weekend;
+    if (kind === 'Ngày thường') return !weekend;
+    if (kind === 'Ngày lễ') return false;
+    return true;
+};
+
+// Tiền thuê sân `court` ngày `dateKey` từ startTime đến endTime ("HH:MM")
+export const calcCourtPrice = (court, dateKey, startTime, endTime) => {
+    const day = fromDateKey(dateKey).getDay();
+    const weekend = day === 0 || day === 6;
+    const frames = (court.priceTable ?? [])
+        .filter((f) => appliesOnDay(f.kind, weekend))
+        .sort((a, b) => (PRICE_PRIORITY[a.kind] ?? 4) - (PRICE_PRIORITY[b.kind] ?? 4));
+
+    const start = toMinutes(startTime);
+    const end = toMinutes(endTime);
+    let pricePerHourMinutes = 0; // Tổng (đơn giá 1 giờ × số phút)
+    for (let minute = start; minute < end; minute += 1) {
+        const frame = frames.find((f) => minute >= toMinutes(f.start) && minute < toMinutes(f.end));
+        pricePerHourMinutes += frame ? frame.price : court.basePrice;
+    }
+    return Math.round(pricePerHourMinutes / 60);
+};
+
+export const getSlotPrice = (court, dateKey, slotIndex) =>
+    calcCourtPrice(court, dateKey, TIME_SLOTS[slotIndex].start, TIME_SLOTS[slotIndex].end);
+
+// Khung giờ có nằm trọn trong giờ mở cửa của cơ sở không
+export const isWithinOpeningHours = (court, slotIndex) => {
+    if (!court.openTime || !court.closeTime) return true;
+    const slot = TIME_SLOTS[slotIndex];
+    return toMinutes(slot.start) >= toMinutes(court.openTime) && toMinutes(slot.end) <= toMinutes(court.closeTime);
+};
+
 // ---------- Ô trên lưới lịch sân ----------
+// Sân đang bảo trì được thể hiện bằng 1 "khối" có dateKey = '*' (áp dụng từ hôm nay trở đi)
+export const ANY_DATE = '*';
+
 const isActiveBlock = (block, now) => block.type !== BLOCK_TYPE.GIU_TAM || block.expiresAt > now.getTime();
 
 export const findBookingAt = (bookings, courtId, dateKey, slotIndex) =>
@@ -286,7 +369,7 @@ export const findBlockAt = (blocks, courtId, dateKey, slotIndex, now) =>
     blocks.find(
         (b) =>
             b.courtId === courtId &&
-            b.dateKey === dateKey &&
+            (b.dateKey === dateKey || (b.dateKey === ANY_DATE && dateKey >= toDateKey(now))) &&
             b.slotIndexes.includes(slotIndex) &&
             isActiveBlock(b, now)
     );
@@ -299,188 +382,12 @@ export const resolveCell = (court, slotIndex, dateKey, bookings, blocks, now) =>
         if (booking.status === BOOKING_STATUS.HOAN_THANH) return { status: SLOT_STATUS.HOAN_THANH, booking };
         return { status: SLOT_STATUS.DAT_TRUOC, booking };
     }
+    if (!isWithinOpeningHours(court, slotIndex)) return { status: SLOT_STATUS.NGOAI_GIO };
+
     const block = findBlockAt(blocks, court.id, dateKey, slotIndex, now);
     if (block) return { status: block.type, block };
 
+    const price = getSlotPrice(court, dateKey, slotIndex);
     const status = isSlotPast(dateKey, slotIndex, now) ? SLOT_STATUS.DA_QUA : SLOT_STATUS.TRONG;
-    return { status, price: court.prices[slotIndex] };
-};
-
-// ---------- Dữ liệu mẫu ----------
-const k = (...values) => values.map((v) => v * 1000);
-
-const COURTS = [
-    { id: 'A1', name: 'Sân Bóng 7 - A1', description: 'Có FIFA Star 2 • Đèn LED', type: 'san7', prices: k(350, 350, 400, 400, 450, 550, 600, 650, 600, 500, 350) },
-    { id: 'A2', name: 'Sân Bóng 7 - A2', description: 'Cỏ nhân tạo • Có khán đài', type: 'san7', prices: k(350, 350, 400, 400, 450, 550, 600, 650, 600, 500, 350) },
-    { id: 'A3', name: 'Sân Bóng 7 - A3', description: 'Sân ngoài trời • Đèn LED', type: 'san7', prices: k(350, 350, 400, 400, 450, 550, 550, 600, 600, 500, 350) },
-    { id: 'A4', name: 'Sân Bóng 7 - A4', description: 'Sân ngoài trời • Mặt cỏ mới', type: 'san7', prices: k(350, 350, 400, 400, 450, 550, 550, 600, 600, 500, 350) },
-    { id: 'B1', name: 'Sân Bóng 5 - B1', description: 'Sân trong nhà • Có lưới chắn nóc', type: 'san5', prices: k(250, 250, 300, 300, 300, 350, 400, 450, 400, 350, 250) },
-    { id: 'B2', name: 'Sân Bóng 5 - B2', description: 'Sân ngoài trời • Mặt sân chuẩn', type: 'san5', prices: k(250, 250, 300, 300, 300, 350, 400, 450, 450, 350, 250) },
-    { id: 'C1', name: 'Cầu Lông - C1', description: 'Thảm Yonex Court Mats', type: 'caulong', prices: k(100, 120, 120, 120, 150, 150, 160, 180, 160, 120, 100) },
-    { id: 'C2', name: 'Cầu Lông - C2', description: 'Thảm Yonex Court Mats', type: 'caulong', prices: k(100, 100, 120, 120, 150, 150, 160, 180, 160, 120, 100) },
-    { id: 'C3', name: 'Cầu Lông - C3', description: 'Thảm PVC tiêu chuẩn', type: 'caulong', prices: k(100, 100, 120, 120, 150, 150, 150, 160, 160, 120, 100) },
-    { id: 'C4', name: 'Cầu Lông - C4', description: 'Thảm PVC tiêu chuẩn', type: 'caulong', prices: k(100, 100, 120, 120, 150, 150, 150, 160, 160, 120, 100) },
-    { id: 'D1', name: 'Pickleball - D1', description: 'Sân ngoài trời cao cấp', type: 'pickleball', prices: k(150, 150, 180, 180, 180, 200, 220, 250, 220, 180, 150) },
-    { id: 'D2', name: 'Pickleball - D2', description: 'Sân ngoài trời cao cấp', type: 'pickleball', prices: k(150, 150, 180, 180, 180, 200, 200, 250, 220, 180, 150) },
-];
-
-// slots: chỉ số khung giờ (0 = 06:00 ... 7 = 18:30). paid: tỉ lệ đã thanh toán. day: lệch ngày so với hôm nay.
-const BOOKING_SEEDS = [
-    { id: 'SHB-061', courtId: 'A1', slots: [7], customer: 'Nguyễn Văn Minh', phone: '0987654321', source: 'web', paid: 1, day: -1 },
-    { id: 'SHB-064', courtId: 'C2', slots: [6], customer: 'Chị Lan Hương', phone: '0909666000', source: 'app', paid: 1, day: -1 },
-    { id: 'SHB-066', courtId: 'B1', slots: [8], customer: 'FC IT Vui', phone: '0903555444', source: 'app', paid: 1, day: -1 },
-    { id: 'SHB-072', courtId: 'C1', slots: [0], customer: 'Anh Tuấn Anh', phone: '0904111000', source: 'dien_thoai', paid: 1, fixed: true },
-    { id: 'SHB-075', courtId: 'D1', slots: [1], customer: 'CLB PickleHN', phone: '0920888000', source: 'app', paid: 1 },
-    { id: 'SHB-078', courtId: 'B2', slots: [4, 5], customer: 'Trường THCS Dịch Vọng', phone: '0243111222', source: 'dien_thoai', paid: 1, activity: 'Ngoại khóa thể thao' },
-    { id: 'SHB-080', courtId: 'D1', slots: [6], customer: 'Bác Sơn', phone: '0921999000', source: 'tai_quay', paid: 0.5 },
-    { id: 'SHB-081', courtId: 'A1', slots: [2], customer: 'Lê Quang Huy', phone: '0905123456', source: 'app', paid: 0 },
-    { id: 'SHB-082', courtId: 'C2', slots: [6], customer: 'Chị Lan Hương', phone: '0909666000', source: 'app', paid: 1 },
-    { id: 'SHB-083', courtId: 'B1', slots: [6], customer: 'Lớp đào tạo hè', phone: '0901999888', source: 'dien_thoai', paid: 1, activity: 'Năng khiếu U12', fixed: true },
-    { id: 'SHB-084', courtId: 'A1', slots: [6], customer: 'FC Sunrise', phone: '0912888111', source: 'app', paid: 0.5 },
-    { id: 'SHB-085', courtId: 'C1', slots: [5], customer: 'Chị Mai', phone: '0905222000', source: 'web', paid: 1 },
-    { id: 'SHB-086', courtId: 'A2', slots: [6], customer: 'FC Mỹ Đình', phone: '0977222333', source: 'app', paid: 1 },
-    { id: 'SHB-087', courtId: 'C1', slots: [6], customer: 'Nhóm Văn Phòng', phone: '0906333000', source: 'tai_quay', paid: 1 },
-    { id: 'SHB-088', courtId: 'C1', slots: [7], customer: 'Giải Phong Trào', phone: '0907444000', source: 'dien_thoai', paid: 1, activity: 'Đang thi đấu' },
-    { id: 'SHB-089', courtId: 'A1', slots: [7], customer: 'Nguyễn Văn Minh', phone: '0987654321', source: 'web', paid: 0.5, activity: 'Đá giao hữu' },
-    { id: 'SHB-090', courtId: 'A2', slots: [7], customer: 'Công ty Viettech', phone: '0966333444', source: 'web', paid: 1, activity: 'Giao hữu nội bộ' },
-    { id: 'SHB-091', courtId: 'B1', slots: [7], customer: 'CLB Kỹ Năng', phone: '0902777666', source: 'app', paid: 1, activity: 'Tập kỹ thuật' },
-    { id: 'SHB-092', courtId: 'A1', slots: [8], customer: 'Đội bóng Hà Đông', phone: '0934111222', source: 'dien_thoai', paid: 0 },
-    { id: 'SHB-093', courtId: 'C2', slots: [7], customer: 'Giải Phong Trào', phone: '0907444000', source: 'dien_thoai', paid: 1, activity: 'Đang thi đấu' },
-    { id: 'SHB-094', courtId: 'B1', slots: [8], customer: 'FC IT Vui', phone: '0903555444', source: 'app', paid: 0 },
-    { id: 'SHB-095', courtId: 'C1', slots: [8], customer: 'Anh Đức', phone: '0908555000', source: 'app', paid: 0 },
-    { id: 'SHB-096', courtId: 'D1', slots: [7], customer: 'Dinker Club', phone: '0922000111', source: 'app', paid: 0.5, activity: 'Đang chơi' },
-    { id: 'SHB-097', courtId: 'D2', slots: [8], customer: 'Anh Khoa', phone: '0924222333', source: 'web', paid: 1 },
-    { id: 'SHB-098', courtId: 'D1', slots: [8], customer: 'Hoàng Nam', phone: '0923111222', source: 'app', paid: 0 },
-    { id: 'SHB-099', courtId: 'A2', slots: [8], customer: 'FC Cầu Giấy', phone: '0911444555', source: 'app', paid: 0.5 },
-    // Khách đặt nhưng chưa tới -> minh họa trạng thái "Trễ"
-    { id: 'SHB-100', courtId: 'C3', slots: [7], customer: 'Anh Phong', phone: '0919777000', source: 'app', paid: 0.5, notArrived: true },
-    { id: 'SHB-101', courtId: 'A1', slots: [7], customer: 'Nguyễn Văn Minh', phone: '0987654321', source: 'web', paid: 0.5, day: 1 },
-    { id: 'SHB-102', courtId: 'B2', slots: [8, 9], customer: 'FC IT Vui', phone: '0903555444', source: 'app', paid: 0, day: 1 },
-    { id: 'SHB-103', courtId: 'C2', slots: [6], customer: 'Chị Lan Hương', phone: '0909666000', source: 'app', paid: 1, day: 1 },
-    { id: 'SHB-104', courtId: 'D1', slots: [7], customer: 'Dinker Club', phone: '0922000111', source: 'app', paid: 0.5, day: 1 },
-    { id: 'SHB-105', courtId: 'A2', slots: [8], customer: 'FC Mỹ Đình', phone: '0977222333', source: 'app', paid: 1, day: 1 },
-];
-
-const BLOCK_SEEDS = [
-    { courtId: 'A1', slots: [4], type: BLOCK_TYPE.BAO_TRI, note: 'Thay dàn bóng' },
-    { courtId: 'A4', slots: [0, 1], type: BLOCK_TYPE.BAO_TRI, note: 'Phun nước tưới cỏ' },
-    { courtId: 'D2', slots: [4, 5], type: BLOCK_TYPE.KHOA, note: 'Huấn luyện viên' },
-];
-
-// Đơn & giữ chỗ bám theo GIỜ HIỆN TẠI để màn hình luôn có sân đang chơi, khách sắp đến
-// dù mở ứng dụng lúc nào. offset: 0 = khung hiện tại, 1 = khung kế tiếp...
-// (Ô nào đã có đơn/khóa thì bỏ qua để không trùng lịch.)
-const LIVE_BOOKING_SEEDS = [
-    { id: 'SHB-106', courtId: 'A3', offset: 0, customer: 'FC Thanh Xuân', phone: '0945123789', source: 'app', paid: 1, activity: 'Đá giao hữu' },
-    { id: 'SHB-107', courtId: 'C4', offset: 0, customer: 'Chị Thảo', phone: '0916789123', source: 'app', paid: 1, activity: 'Đánh đôi' },
-    { id: 'SHB-108', courtId: 'A2', offset: 0, customer: 'Nhóm Kỹ sư Vin', phone: '0961234567', source: 'web', paid: 0.5, activity: 'Đá phủi' },
-    { id: 'SHB-109', courtId: 'D2', offset: 0, customer: 'Anh Long', phone: '0932456789', source: 'tai_quay', paid: 0, notArrived: true },
-    { id: 'SHB-110', courtId: 'A4', offset: 1, customer: 'FC Hoàng Mai', phone: '0978654321', source: 'dien_thoai', paid: 0 },
-    { id: 'SHB-111', courtId: 'C3', offset: 1, customer: 'CLB Cầu lông Mỹ Đình', phone: '0904567890', source: 'app', paid: 0.5 },
-    { id: 'SHB-112', courtId: 'B1', offset: 1, customer: 'Nguyễn Văn Minh', phone: '0987654321', source: 'web', paid: 0.5 },
-    { id: 'SHB-113', courtId: 'D1', offset: 2, customer: 'Dinker Club', phone: '0922000111', source: 'app', paid: 1 },
-];
-
-const LIVE_HOLD_SEEDS = [
-    { courtId: 'B2', offset: 0, customer: 'Khách Web App', phone: '0912345678', channel: 'Web App', holdMinutes: 8 },
-    { courtId: 'A3', offset: 1, customer: 'Khách vãng lai', phone: '0938555666', channel: 'Website', holdMinutes: 6 },
-];
-
-// Khung giờ làm mốc: khung đang diễn ra, hoặc khung sắp tới nếu đang ngoài giờ
-const getAnchorSlotIndex = (now) => {
-    const current = getCurrentSlotIndex(now);
-    if (current >= 0) return current;
-    const minutes = now.getHours() * 60 + now.getMinutes();
-    return TIME_SLOTS.findIndex((s) => toMinutes(s.start) > minutes);
-};
-
-// Tạo dữ liệu mẫu theo thời điểm hiện tại: đơn đã qua giờ -> hoàn thành,
-// đơn đang trong khung giờ -> đang sử dụng, còn lại -> chờ nhận sân.
-export const createSeedData = (now) => {
-    const nowMs = now.getTime();
-    const todayKey = toDateKey(now);
-    const anchor = getAnchorSlotIndex(now);
-
-    const buildBooking = (seed, dateKey, slots) => {
-        const court = COURTS.find((c) => c.id === seed.courtId);
-        const slotIndexes = [...slots].sort((a, b) => a - b);
-        const total = slotIndexes.reduce((sum, i) => sum + court.prices[i], 0);
-        const booking = {
-            id: seed.id,
-            code: `#${seed.id}`,
-            courtId: seed.courtId,
-            dateKey,
-            slotIndexes,
-            customer: seed.customer,
-            phone: seed.phone,
-            source: seed.source,
-            activity: seed.activity ?? '',
-            fixed: Boolean(seed.fixed),
-            note: '',
-            subtotal: total,
-            discount: 0,
-            total,
-            paid: Math.round((total * (seed.paid ?? 0)) / 1000) * 1000,
-            status: BOOKING_STATUS.CHO_NHAN_SAN,
-            createdAt: nowMs - 2 * 86400000,
-        };
-        const start = getBookingStart(booking);
-        const end = getBookingEnd(booking);
-        if (end <= now) {
-            return { ...booking, status: BOOKING_STATUS.HOAN_THANH, paid: total, checkedInAt: start.getTime(), finishedAt: end.getTime() };
-        }
-        if (start <= now && !seed.notArrived) {
-            return { ...booking, status: BOOKING_STATUS.DANG_SU_DUNG, checkedInAt: start.getTime() + 5 * 60000 };
-        }
-        return booking;
-    };
-
-    const bookings = BOOKING_SEEDS.map((seed) => buildBooking(seed, toDateKey(addDays(now, seed.day ?? 0)), seed.slots));
-
-    const blocks = BLOCK_SEEDS.map((seed, index) => ({
-        id: `BL-${index + 1}`,
-        courtId: seed.courtId,
-        dateKey: todayKey,
-        slotIndexes: seed.slots,
-        type: seed.type,
-        note: seed.note,
-        customer: '',
-        phone: '',
-        channel: '',
-        expiresAt: null,
-        createdAt: nowMs,
-    }));
-
-    const isOccupied = (courtId, slotIndex) =>
-        Boolean(findBookingAt(bookings, courtId, todayKey, slotIndex) || findBlockAt(blocks, courtId, todayKey, slotIndex, now));
-    const liveSlot = (seed) => {
-        const slotIndex = anchor + seed.offset;
-        const valid = anchor >= 0 && slotIndex < TIME_SLOTS.length && !isOccupied(seed.courtId, slotIndex);
-        return valid ? slotIndex : -1;
-    };
-
-    LIVE_BOOKING_SEEDS.forEach((seed) => {
-        const slotIndex = liveSlot(seed);
-        if (slotIndex >= 0) bookings.push(buildBooking(seed, todayKey, [slotIndex]));
-    });
-
-    LIVE_HOLD_SEEDS.forEach((seed) => {
-        const slotIndex = liveSlot(seed);
-        if (slotIndex < 0) return;
-        blocks.push({
-            id: `BL-${blocks.length + 1}`,
-            courtId: seed.courtId,
-            dateKey: todayKey,
-            slotIndexes: [slotIndex],
-            type: BLOCK_TYPE.GIU_TAM,
-            note: 'Chờ khách thanh toán online',
-            customer: seed.customer,
-            phone: seed.phone,
-            channel: seed.channel,
-            expiresAt: nowMs + seed.holdMinutes * 60000,
-            createdAt: nowMs,
-        });
-    });
-
-    return { courts: COURTS, bookings, blocks };
+    return { status, price };
 };

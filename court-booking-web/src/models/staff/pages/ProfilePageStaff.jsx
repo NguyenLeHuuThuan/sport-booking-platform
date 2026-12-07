@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
     MapPin,
     Mail,
@@ -20,6 +20,7 @@ import {
     Ban,
     Lock,
     LockOpen,
+    Phone,
 } from 'lucide-react';
 import StatCardStaff from '../components/StatCardStaff';
 import { BTN, CARD, INPUT, LABEL } from '../components/uiStaff';
@@ -34,8 +35,9 @@ import {
     formatTime,
     formatTimeAgo,
     getInitials,
+    toDateKey,
 } from '../services/scheduleServiceStaff';
-import { SHIFTS, createWeekPlan, formatShiftLabel, getCurrentShift, getShiftRange } from '../services/operationsServiceStaff';
+import { createWeekPlan, formatShiftLabel, getShiftRange, getStaffShift } from '../services/operationsServiceStaff';
 
 const ACTIVITY_STYLE = {
     checkin: { icon: ScanLine, cls: 'bg-[#E8F3EC] text-[#146C43]' },
@@ -174,11 +176,17 @@ const ChangePasswordCard = () => {
 };
 
 const ProfilePageStaff = () => {
-    const { staff, payments, activities, handover, confirmHandover, pushToast } = useStaffData();
+    const { staff, payments, activities, handover, loadBookings, confirmHandover, pushToast } = useStaffData();
     const now = useNow(30000);
     const [handoverNote, setHandoverNote] = useState('');
+    const todayKey = toDateKey(now);
 
-    const shift = getCurrentShift(now);
+    // Số liệu trong ca được tính từ các đơn hôm nay (check-in, trả sân, thu tiền)
+    useEffect(() => {
+        loadBookings(todayKey).catch((error) => pushToast(error.message, 'error'));
+    }, [todayKey, loadBookings, pushToast]);
+
+    const shift = getStaffShift(staff, now);
     const { start, end } = getShiftRange(shift, now);
     const startMs = start.getTime();
     const endMs = end.getTime();
@@ -219,16 +227,24 @@ const ProfilePageStaff = () => {
                     <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                             <h1 className="text-xl font-semibold">{staff.name}</h1>
-                            <span className="text-[11px] font-semibold bg-white/15 px-2 py-0.5 rounded-md">{staff.code}</span>
+                            {staff.code && <span className="text-[11px] font-semibold bg-white/15 px-2 py-0.5 rounded-md">{staff.code}</span>}
                         </div>
-                        <p className="text-sm text-white/80 mt-0.5">Nhân viên Vận hành &amp; Lễ tân</p>
+                        <p className="text-sm text-white/80 mt-0.5">{staff.role || 'Nhân viên Vận hành & Lễ tân'}</p>
                         <div className="flex flex-wrap gap-x-5 gap-y-1 mt-2 text-xs text-white/80">
-                            <span className="flex items-center gap-1.5">
-                                <MapPin className="w-3.5 h-3.5" /> Cụm Thể Thao A-Sport (Mỹ Đình, Hà Nội)
-                            </span>
+                            {staff.facility && (
+                                <span className="flex items-center gap-1.5">
+                                    <MapPin className="w-3.5 h-3.5" /> {staff.facility.name}
+                                    {staff.facility.address && ` (${staff.facility.address})`}
+                                </span>
+                            )}
                             {staff.email && (
                                 <span className="flex items-center gap-1.5">
                                     <Mail className="w-3.5 h-3.5" /> {maskEmail(staff.email)}
+                                </span>
+                            )}
+                            {staff.facility?.hotline && (
+                                <span className="flex items-center gap-1.5">
+                                    <Phone className="w-3.5 h-3.5" /> Hotline cơ sở {staff.facility.hotline}
                                 </span>
                             )}
                         </div>
@@ -312,18 +328,23 @@ const ProfilePageStaff = () => {
                                         {WEEKDAYS_SHORT[day.date.getDay()]}
                                     </p>
                                     <p className="text-sm font-semibold">{day.date.getDate()}</p>
-                                    <p className={`text-[10px] mt-1 leading-tight ${day.isToday ? 'text-white' : day.shift ? 'text-gray-600' : ''}`}>
-                                        {day.shift ? day.shift.name.replace('Ca ', '') : 'Nghỉ'}
+                                    <p className={`text-[10px] mt-1 leading-tight capitalize ${day.isToday ? 'text-white' : day.shift ? 'text-gray-600' : ''}`}>
+                                        {day.shift ? day.shift.name.replace(/^Ca\s+/i, '') : 'Nghỉ'}
                                     </p>
                                 </div>
                             ))}
                         </div>
-                        <p className="mt-3 text-[11px] text-gray-500">{SHIFTS.map(formatShiftLabel).join(' · ')}</p>
+                        <p className="mt-3 text-[11px] text-gray-500">
+                            Ca trực cố định theo hồ sơ: {staff.shiftText || formatShiftLabel(shift)}. CSDL chưa có lịch ca theo tuần.
+                        </p>
                     </section>
 
                     {/* Bàn giao ca */}
                     <section className={`${CARD} p-5`}>
                         <SectionTitle icon={ClipboardCheck} title="Bàn giao ca" />
+                        <p className="text-[11px] text-gray-500 mt-1">
+                            Tiền thu lấy từ hóa đơn trong CSDL. Xác nhận bàn giao chỉ lưu tạm trên trình duyệt (CSDL chưa có bảng ca làm).
+                        </p>
                         <ul className="mt-4 space-y-2">
                             {byMethod.map((m) => {
                                 const Icon = METHOD_ICON[m.key];
