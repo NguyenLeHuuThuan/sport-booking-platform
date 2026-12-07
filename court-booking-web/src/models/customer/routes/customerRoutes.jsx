@@ -18,11 +18,11 @@ const CustomerRoutes = () => {
 
                 {/* Trang cá nhân: bắt buộc đăng nhập tài khoản Khách hàng để không lộ thông tin */}
                 <Route
-                    element={
-                        <ProtectedRoute allowedRoles={[ROLES.KHACH_HANG]}>
-                            <Outlet />
-                        </ProtectedRoute>
-                    }
+                // element={
+                //     <ProtectedRoute allowedRoles={[ROLES.KHACH_HANG]}>
+                //         <Outlet />
+                //     </ProtectedRoute>
+                // }
                 >
                     <Route path="bookings" element={<BookingHistoryCustomer />} />
                     <Route path="messages" element={<MessagePageCustomer />} />

@@ -5,7 +5,8 @@ import { TrendingUp, Calendar, Trophy, Wallet, BellRing, Check } from 'lucide-re
  * Khối thống kê hoạt động thể thao (lấy dữ liệu thật từ DB) và cài đặt thông báo
  */
 const ProfileStatsCustomer = ({ stats, maKH }) => {
-    const storageKey = `sporthub_notif_settings_${maKH || 'KH001'}`;
+    // Tạo key lưu cài đặt thông báo riêng theo mã khách hàng đang đăng nhập
+    const storageKey = maKH ? `sporthub_notif_settings_${maKH}` : 'sporthub_notif_settings_guest';
 
     // Lưu cấu hình thông báo vào localStorage để giữ lại khi tải lại trang
     const [notifications, setNotifications] = useState(() => {
