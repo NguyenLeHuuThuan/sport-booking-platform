@@ -4,12 +4,12 @@ import NotificationMenuStaff from './NotificationMenuStaff';
 import { useStaffData } from '../context/staffDataContext';
 import { useNow } from '../hooks/useNowStaff';
 import { STAFF_PATHS } from '../routes/staffPaths';
-import { formatShiftLabel, getCurrentShift } from '../services/operationsServiceStaff';
+import { formatShiftLabel, getStaffShift } from '../services/operationsServiceStaff';
 
 const StaffHeader = () => {
     const { staff, conversations } = useStaffData();
     const now = useNow(60000);
-    const shift = getCurrentShift(now);
+    const shift = getStaffShift(staff, now);
     const hasUnreadMessage = conversations.some((c) => c.unread > 0);
 
     return (
@@ -55,7 +55,9 @@ const StaffHeader = () => {
                     <div className="leading-tight hidden sm:block">
                         <div className="flex items-center gap-1.5">
                             <span className="text-sm font-semibold text-gray-900">{staff.name}</span>
-                            <span className="text-[10px] font-medium text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded">{staff.code}</span>
+                            {staff.code && (
+                                <span className="text-[10px] font-medium text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded">{staff.code}</span>
+                            )}
                         </div>
                         <div className="flex items-center gap-1.5 mt-0.5">
                             <span className="w-2 h-2 rounded-full bg-[#22A55B]" />

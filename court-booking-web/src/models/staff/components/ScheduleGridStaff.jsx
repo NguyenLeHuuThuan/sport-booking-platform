@@ -25,7 +25,7 @@ const cellMatches = (cell, keyword) => {
     return false;
 };
 
-const ScheduleGridStaff = ({ courts, dateKey, bookings, blocks, now, currentSlotIndex, search, summary, onSlotClick }) => {
+const ScheduleGridStaff = ({ courts, dateKey, bookings, blocks, now, currentSlotIndex, search, summary, loading = false, onSlotClick }) => {
     const keyword = search.trim();
 
     return (
@@ -92,7 +92,7 @@ const ScheduleGridStaff = ({ courts, dateKey, bookings, blocks, now, currentSlot
                         {courts.length === 0 && (
                             <tr>
                                 <td colSpan={TIME_SLOTS.length + 1} className="py-10 text-center text-sm text-gray-500">
-                                    Không có sân nào thuộc loại này.
+                                    {loading ? 'Đang tải danh sách sân...' : 'Không có sân nào thuộc loại này.'}
                                 </td>
                             </tr>
                         )}

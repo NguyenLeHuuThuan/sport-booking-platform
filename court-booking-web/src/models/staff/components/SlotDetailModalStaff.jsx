@@ -4,6 +4,7 @@ import ModalStaff from './ModalStaff';
 import PhoneRevealStaff from './PhoneRevealStaff';
 import { BTN } from './uiStaff';
 import {
+    ANY_DATE,
     BLOCK_TYPE,
     BOOKING_SOURCE_LABEL,
     SLOT_STATUS,
@@ -11,6 +12,7 @@ import {
     formatCountdown,
     formatDateKey,
     formatPrice,
+    formatBookingTime,
     formatSlotLabel,
     formatSlotRange,
     getPaymentLabel,
@@ -20,20 +22,18 @@ import {
 const STATUS_INFO = {
     [SLOT_STATUS.TRONG]: { label: 'Trống (Sẵn sàng)', dot: 'bg-[#6FCF97]' },
     [SLOT_STATUS.DA_QUA]: { label: 'Khung giờ đã qua', dot: 'bg-gray-300' },
+    [SLOT_STATUS.NGOAI_GIO]: { label: 'Ngoài giờ mở cửa', dot: 'bg-gray-300' },
     [SLOT_STATUS.DAT_TRUOC]: { label: 'Đã đặt trước', dot: 'bg-[#4B5563]' },
     [SLOT_STATUS.DANG_SU_DUNG]: { label: 'Đang sử dụng', dot: 'bg-[#34C38F]' },
     [SLOT_STATUS.HOAN_THANH]: { label: 'Đã hoàn thành', dot: 'bg-gray-400' },
     [SLOT_STATUS.GIU_TAM]: { label: 'Giữ tạm (10p)', dot: 'bg-[#C3CCDA]' },
-    [SLOT_STATUS.BAO_TRI]: { label: 'Bảo trì', dot: 'bg-[#C81E1E]' },
+    [SLOT_STATUS.BAO_TRI]: { label: 'Sân đang bảo trì', dot: 'bg-[#C81E1E]' },
     [SLOT_STATUS.KHOA]: { label: 'Khóa nội bộ', dot: 'bg-[#C81E1E]' },
 };
 
 // Các thao tác theo từng trạng thái ô ('askCancel' = hỏi xác nhận trước khi hủy)
 const ACTIONS_BY_STATUS = {
-    [SLOT_STATUS.TRONG]: [
-        { key: 'lock', label: 'Khóa khung giờ', variant: 'secondary' },
-        { key: 'create', label: 'Tạo đơn tại khung giờ này', variant: 'primary' },
-    ],
+    [SLOT_STATUS.TRONG]: [{ key: 'create', label: 'Tạo đơn tại khung giờ này', variant: 'primary' }],
     [SLOT_STATUS.DAT_TRUOC]: [
         { key: 'askCancel', label: 'Hủy đơn', variant: 'danger' },
         { key: 'checkin', label: 'Check-in nhận sân', variant: 'primary' },
@@ -43,9 +43,10 @@ const ACTIONS_BY_STATUS = {
         { key: 'release', label: 'Hủy giữ chỗ', variant: 'danger' },
         { key: 'confirmHold', label: 'Xác nhận đặt sân', variant: 'primary' },
     ],
-    [SLOT_STATUS.BAO_TRI]: [{ key: 'release', label: 'Mở lại khung giờ', variant: 'primary' }],
+    [SLOT_STATUS.BAO_TRI]: [{ key: 'release', label: 'Mở lại sân', variant: 'primary' }],
     [SLOT_STATUS.KHOA]: [{ key: 'release', label: 'Mở lại khung giờ', variant: 'primary' }],
     [SLOT_STATUS.DA_QUA]: [],
+    [SLOT_STATUS.NGOAI_GIO]: [],
 };
 
 const InfoRow = ({ icon: Icon, label, children }) => (
@@ -64,8 +65,9 @@ const SlotDetailModalStaff = ({ selection, now, onClose, onAction }) => {
     const { court, slotIndex, dateKey, cell } = selection;
     const { status, booking, block } = cell;
     const info = STATUS_INFO[status];
-    const owner = booking ?? block;
-    const timeLabel = owner ? formatSlotRange(owner.slotIndexes) : formatSlotLabel(TIME_SLOTS[slotIndex]);
+    let timeLabel = formatSlotLabel(TIME_SLOTS[slotIndex]);
+    if (booking) timeLabel = formatBookingTime(booking);
+    else if (block) timeLabel = block.dateKey === ANY_DATE ? 'Cả ngày, đến khi mở lại sân' : formatSlotRange(block.slotIndexes);
 
     let actions = ACTIONS_BY_STATUS[status] ?? [];
     if (status === SLOT_STATUS.DANG_SU_DUNG) {
@@ -175,6 +177,18 @@ const SlotDetailModalStaff = ({ selection, now, onClose, onAction }) => {
                 <InfoRow icon={Wallet} label="Đơn giá">
                     {formatPrice(cell.price)}
                 </InfoRow>
+            )}
+
+            {status === SLOT_STATUS.BAO_TRI && (
+                <p className="mt-2 text-xs text-gray-500 bg-gray-50 rounded-lg px-3 py-2">
+                    Mở lại sân sẽ mở toàn bộ các khung giờ của sân này.
+                </p>
+            )}
+
+            {status === SLOT_STATUS.NGOAI_GIO && (
+                <p className="mt-2 text-xs text-gray-500 bg-gray-50 rounded-lg px-3 py-2">
+                    Khung giờ này nằm ngoài giờ mở cửa của cơ sở nên không nhận đặt sân.
+                </p>
             )}
 
             {status === SLOT_STATUS.DA_QUA && (

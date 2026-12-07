@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import ScheduleToolbarStaff from '../components/ScheduleToolbarStaff';
 import CourtFilterStaff from '../components/CourtFilterStaff';
@@ -8,7 +8,6 @@ import { useStaffData } from '../context/staffDataContext';
 import { useNow } from '../hooks/useNowStaff';
 import { STAFF_PATHS } from '../routes/staffPaths';
 import {
-    BLOCK_TYPE,
     BOOKING_STATUS,
     TIME_SLOTS,
     addDays,
@@ -25,7 +24,7 @@ const AUTO_REFRESH_SECONDS = 30;
 const SchedulePageStaff = () => {
     const navigate = useNavigate();
     const location = useLocation();
-    const { courts, bookings, blocks, addBlock, cancelBooking, finishBooking, confirmHold, releaseBlockSlot, pushToast } =
+    const { courts, bookings, blocks, connection, loadBookings, loadCourts, cancelBooking, finishBooking, setCourtMaintenance, pushToast } =
         useStaffData();
     const now = useNow(1000);
     // Có thể mở từ trang khác kèm ngày + mã đơn cần tô sáng (ví dụ sau khi tạo đơn)
@@ -36,15 +35,52 @@ const SchedulePageStaff = () => {
     const [refreshing, setRefreshing] = useState(false);
     const [selected, setSelected] = useState(null); // { courtId, slotIndex, dateKey }
 
-    // Đếm ngược tự động cập nhật
+    const dateKey = toDateKey(date);
+
+    const remainingRef = useRef(AUTO_REFRESH_SECONDS); // Số giây còn lại trước lần tự tải lại
+
+    const resetCountdown = () => {
+        remainingRef.current = AUTO_REFRESH_SECONDS;
+        setCountdown(AUTO_REFRESH_SECONDS);
+    };
+
+    // Tải lại đơn của ngày đang xem và trạng thái sân từ máy chủ
+    const reload = useCallback(async () => {
+        remainingRef.current = AUTO_REFRESH_SECONDS;
+        setCountdown(AUTO_REFRESH_SECONDS);
+        setRefreshing(true);
+        try {
+            await Promise.all([loadBookings(dateKey), loadCourts()]);
+        } catch (error) {
+            pushToast(error.message, 'error');
+        } finally {
+            setRefreshing(false);
+        }
+    }, [dateKey, loadBookings, loadCourts, pushToast]);
+
+    // Bộ đếm luôn gọi bản reload mới nhất (theo ngày đang xem)
+    const reloadRef = useRef(reload);
+    useEffect(() => {
+        reloadRef.current = reload;
+    }, [reload]);
+
+    // Mở trang hoặc đổi ngày: tải lịch của ngày đó
+    useEffect(() => {
+        loadBookings(dateKey).catch((error) => pushToast(error.message, 'error'));
+    }, [dateKey, loadBookings, pushToast]);
+
+    // Đếm ngược, hết giờ thì tự tải lại
     useEffect(() => {
         const timer = setInterval(() => {
-            setCountdown((c) => (c <= 1 ? AUTO_REFRESH_SECONDS : c - 1));
+            remainingRef.current -= 1;
+            if (remainingRef.current <= 0) {
+                reloadRef.current();
+                return;
+            }
+            setCountdown(remainingRef.current);
         }, 1000);
         return () => clearInterval(timer);
     }, []);
-
-    const dateKey = toDateKey(date);
     const currentSlotIndex = isSameDay(date, now) ? getCurrentSlotIndex(now) : -1;
 
     const counts = courts.reduce((acc, c) => ({ ...acc, [c.type]: (acc[c.type] ?? 0) + 1 }), { all: courts.length });
@@ -75,53 +111,41 @@ const SchedulePageStaff = () => {
 
     const changeDate = (next) => {
         setDate(next);
-        setCountdown(AUTO_REFRESH_SECONDS);
+        resetCountdown();
     };
 
-    const handleRefresh = () => {
-        setRefreshing(true);
-        setCountdown(AUTO_REFRESH_SECONDS);
-        // Giả lập gọi API; khi có Backend thay bằng lời gọi tải lại lịch sân
-        setTimeout(() => setRefreshing(false), 600);
-    };
-
-    const handleAction = (action) => {
+    // Thao tác trong hộp chi tiết ô; các thao tác gọi API thì báo kết quả bằng toast
+    const handleAction = async (action) => {
         if (!selection) return;
         const { court, slotIndex, cell } = selection;
-        const slotLabel = formatSlotLabel(TIME_SLOTS[slotIndex]);
-
-        switch (action) {
-            case 'create':
-                navigate(STAFF_PATHS.createBooking, { state: { courtId: court.id, dateKey: selection.dateKey, slotIndex } });
-                break;
-            case 'lock':
-                addBlock({ courtId: court.id, dateKey: selection.dateKey, slotIndexes: [slotIndex], type: BLOCK_TYPE.KHOA, note: 'Khóa tạm tại quầy' });
-                pushToast(`Đã khóa ${court.name} · ${slotLabel}`);
-                break;
-            case 'checkin':
-                navigate(STAFF_PATHS.checkin, { state: { bookingId: cell.booking.id } });
-                break;
-            case 'cancel':
-                cancelBooking(cell.booking, 'Hủy tại quầy');
-                pushToast(`Đã hủy đơn ${cell.booking.code}`, 'info');
-                break;
-            case 'finish':
-                finishBooking(cell.booking);
-                pushToast(`${court.name} đã trả sân`);
-                break;
-            case 'confirmHold': {
-                const booking = confirmHold(cell.block);
-                if (booking) pushToast(`Đã xác nhận đơn ${booking.code} · ${court.name}`);
-                break;
-            }
-            case 'release':
-                releaseBlockSlot(cell.block, slotIndex);
-                pushToast(`Đã mở lại ${court.name} · ${slotLabel}`);
-                break;
-            default:
-                break;
-        }
         setSelected(null);
+
+        try {
+            switch (action) {
+                case 'create':
+                    navigate(STAFF_PATHS.createBooking, { state: { courtId: court.id, dateKey: selection.dateKey, slotIndex } });
+                    break;
+                case 'checkin':
+                    navigate(STAFF_PATHS.checkin, { state: { bookingId: cell.booking.id } });
+                    break;
+                case 'cancel':
+                    await cancelBooking(cell.booking, 'Hủy tại quầy');
+                    pushToast(`Đã hủy đơn ${cell.booking.code}`, 'info');
+                    break;
+                case 'finish':
+                    await finishBooking(cell.booking);
+                    pushToast(`${court.name} đã trả sân`);
+                    break;
+                case 'release':
+                    await setCourtMaintenance(court.id, false);
+                    pushToast(`Đã mở lại ${court.name} (${formatSlotLabel(TIME_SLOTS[slotIndex])} và các khung khác)`);
+                    break;
+                default:
+                    break;
+            }
+        } catch (error) {
+            pushToast(error.message, 'error');
+        }
     };
 
     return (
@@ -135,7 +159,7 @@ const SchedulePageStaff = () => {
                 onSearchChange={setSearch}
                 countdown={countdown}
                 refreshing={refreshing}
-                onRefresh={handleRefresh}
+                onRefresh={reload}
                 onQuickCreate={() => navigate(STAFF_PATHS.createBooking, { state: { dateKey } })}
             />
 
@@ -150,6 +174,7 @@ const SchedulePageStaff = () => {
                 currentSlotIndex={currentSlotIndex}
                 search={search}
                 summary={summary}
+                loading={connection.status === 'loading' && courts.length === 0}
                 onSlotClick={(court, slotIndex) => setSelected({ courtId: court.id, slotIndex, dateKey })}
             />
 
