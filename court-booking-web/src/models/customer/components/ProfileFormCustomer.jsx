@@ -107,10 +107,6 @@ const ProfileFormCustomer = ({ formData, setFormData, onSave, onCancel }) => {
                             <label className="text-xs font-bold text-gray-700">
                                 Số điện thoại
                             </label>
-                            <span className="text-[11px] font-semibold text-[#146C43] flex items-center gap-1">
-                                <CheckCircle2 className="w-3 h-3" />
-                                Đã xác thực
-                            </span>
                         </div>
                         <div className="relative">
                             <input
@@ -129,10 +125,6 @@ const ProfileFormCustomer = ({ formData, setFormData, onSave, onCancel }) => {
                             <label className="text-xs font-bold text-gray-700">
                                 Email liên hệ
                             </label>
-                            <span className="text-[11px] font-semibold text-[#146C43] flex items-center gap-1">
-                                <CheckCircle2 className="w-3 h-3" />
-                                Đã xác thực
-                            </span>
                         </div>
                         <div className="relative">
                             <input
@@ -225,20 +217,6 @@ const ProfileFormCustomer = ({ formData, setFormData, onSave, onCancel }) => {
                             Bán chuyên / Giải phong trào (5.0+)
                         </option>
                     </select>
-                </div>
-
-                {/* Hàng 5: Ghi chú thi đấu */}
-                <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1.5">
-                        Ghi chú thi đấu / Kèo ưa thích
-                    </label>
-                    <textarea
-                        name="bioNote"
-                        rows={3}
-                        value={formData.bioNote}
-                        onChange={handleChange}
-                        className="w-full bg-[#EEF2F6] text-gray-700 text-sm leading-relaxed p-4 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#146C43]/30 focus:bg-white transition resize-none"
-                    />
                 </div>
 
                 {/* Hàng nút Hủy & Lưu thay đổi */}

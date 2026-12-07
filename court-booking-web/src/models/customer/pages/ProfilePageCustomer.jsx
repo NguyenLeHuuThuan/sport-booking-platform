@@ -3,6 +3,7 @@ import ProfileBannerCustomer from '../components/ProfileBannerCustomer';
 import ProfileFormCustomer from '../components/ProfileFormCustomer';
 import ProfileStatsCustomer from '../components/ProfileStatsCustomer';
 import { getCustomerProfile } from '../services/profileService';
+import { updateCustomerProfile } from '../services/profileService';
 
 const INITIAL_PROFILE = {
     fullName: '',
@@ -23,18 +24,21 @@ const INITIAL_PROFILE = {
 
 const ProfilePageCustomer = () => {
     const [formData, setFormData] = useState(INITIAL_PROFILE);
+    const [savedProfile, setSavedProfile] = useState(INITIAL_PROFILE);
     const [isEditing, setIsEditing] = useState(false);
+
+
 
     useEffect(() => {
         const fetchProfile = async () => {
             try {
                 const data = await getCustomerProfile("KH001");
 
-                setFormData({
-                    fullName: data.Name || '',
-                    nickname: data.NickName || '',
-                    phone: data.PhoneNumber || '',
-                    email: data.Email || '',
+                const profileData = {
+                    fullName: data.name || '',
+                    nickname: data.nickName || '',
+                    phone: data.phoneNumber || '',
+                    email: data.email || '',
                     favoriteSports: data.favouriteSport
                         ? data.favouriteSport.split(',').map(item => item.trim()) : [],
                     skillLevel: data.level || '',
@@ -46,7 +50,10 @@ const ProfilePageCustomer = () => {
                     joinedDate: '',
                     avatar: '',
                     bioNote: '',
-                });
+                };
+
+                setFormData(profileData);
+                setSavedProfile(profileData);
             } catch (error) {
                 console.error(error);
             }
@@ -54,13 +61,61 @@ const ProfilePageCustomer = () => {
         fetchProfile();
     }, []);
 
-    const handleSave = () => {
-        setIsEditing(false);
-        alert('Đã lưu thay đổi hồ sơ thành công!');
+
+    const validateProfile = () => {
+        if (!formData.fullName.trim()) {
+            alert("Họ tên không được để trống");
+            return false;
+        }
+
+        if (!formData.phone.match(/^[0-9]{10}$/)) {
+            alert("Số điện thoại không hợp lệ");
+            return false;
+        }
+
+        if (
+            !formData.email.match(
+                /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+            )
+        ) {
+            alert("Email không hợp lệ");
+            return false;
+        }
+
+        return true;
+    }
+
+    const handleSave = async () => {
+        if (!validateProfile()) {
+            return;
+        }
+
+        try {
+            const payload = {
+                maKhachHang: "KH001",
+                name: formData.fullName,
+                phoneNumber: formData.phone,
+                email: formData.email,
+                nickName: formData.nickname,
+                favouriteSport: formData.favoriteSports.join(", "),
+                level: formData.skillLevel
+            }
+
+            await updateCustomerProfile(payload);
+
+            setSavedProfile(formData);// cập nhật lại mốc dữ liệu mới nhất vừa lưu
+
+
+            alert("Cập nhật thành công");
+
+            setIsEditing(false);
+        } catch (error) {
+            alert("Lỗi cập nhật dữ liệu");
+        }
     };
 
     const handleCancel = () => {
-        setFormData(INITIAL_PROFILE);
+        setFormData(savedProfile);// trả lại dữ liệu gốc trên form
         setIsEditing(false);
     };
 

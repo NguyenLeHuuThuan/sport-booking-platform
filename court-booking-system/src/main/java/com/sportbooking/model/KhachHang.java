@@ -65,4 +65,5 @@ public class KhachHang {
     @OneToMany(mappedBy = "khachHang", fetch = FetchType.LAZY)
     private List<YeuCauGhepTran> danhSachYeuCau;
 
+
 }

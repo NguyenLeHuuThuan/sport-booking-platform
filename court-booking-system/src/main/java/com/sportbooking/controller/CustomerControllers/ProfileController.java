@@ -2,16 +2,15 @@ package com.sportbooking.controller.CustomerControllers;
 
 import com.sportbooking.dto.CustomerDTOs.ProfileDTO;
 import com.sportbooking.service.CustomerServices.ProfileService;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Profile;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.stereotype.Repository;
-import org.springframework.web.bind.annotation.CrossOrigin;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.*;
 
-@Controller
+@RestController
 @RequestMapping("/api/profile")
 @CrossOrigin("*")
 public class ProfileController {
@@ -26,4 +25,10 @@ public class ProfileController {
         return ResponseEntity.ok(profileDTO);
     }
 
+    @PutMapping("updateCustomer")
+    public ResponseEntity<?> updateProfile(@Valid @RequestBody ProfileDTO dto){
+        profileService.updateProfile(dto);
+
+        return ResponseEntity.ok("Update success");
+    }
 }

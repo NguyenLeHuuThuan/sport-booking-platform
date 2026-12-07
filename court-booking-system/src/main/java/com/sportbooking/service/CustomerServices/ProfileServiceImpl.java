@@ -42,4 +42,18 @@ public class ProfileServiceImpl implements ProfileService{
         return profileDTO;
     }
 
+    @Override
+    public void updateProfile(ProfileDTO dto) {
+        KhachHang kh = profileRepository.findById(dto.getMaKhachHang())
+                .orElseThrow(() -> new RuntimeException("Không tìm tháy khách hàng"));
+
+        kh.setHoTen(dto.getName());
+        kh.setSoDienThoai(dto.getPhoneNumber());
+        kh.setEmail(dto.getEmail());
+        kh.setBietDanh(dto.getNickName());
+        kh.setTrinhDoKyThuat(dto.getLevel());
+        kh.setMonTheThaoYeuThich(dto.getFavouriteSport());
+
+        profileRepository.save(kh);
+    }
 }

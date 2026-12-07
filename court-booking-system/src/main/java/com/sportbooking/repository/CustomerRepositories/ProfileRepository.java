@@ -1,5 +1,6 @@
 package com.sportbooking.repository.CustomerRepositories;
 
+import com.sportbooking.dto.CustomerDTOs.ProfileDTO;
 import com.sportbooking.model.KhachHang;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -15,4 +16,5 @@ public interface ProfileRepository extends JpaRepository<KhachHang, String> {
         from KhachHang kh
     """)
     public List<KhachHang> getProfileCustomers();
+
 }

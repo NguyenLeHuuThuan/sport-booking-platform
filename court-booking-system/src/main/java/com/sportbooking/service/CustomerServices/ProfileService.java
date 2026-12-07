@@ -5,4 +5,6 @@ import com.sportbooking.model.KhachHang;
 
 public interface ProfileService {
     public ProfileDTO getProfileCustomerById(String theId);
+
+    void updateProfile(ProfileDTO dto);
 }
