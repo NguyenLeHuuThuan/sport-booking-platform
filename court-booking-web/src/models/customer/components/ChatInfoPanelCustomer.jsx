@@ -1,6 +1,9 @@
 import { MapPin, Calendar, Clock, Award, ExternalLink, BellOff } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
+const DEFAULT_AVATAR =
+    'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=100&q=80';
+
 const ChatInfoPanelCustomer = ({ conversation }) => {
     const navigate = useNavigate();
 
@@ -11,8 +14,8 @@ const ChatInfoPanelCustomer = ({ conversation }) => {
             {/* Thông tin đối phương */}
             <div className="flex flex-col items-center text-center pb-5 border-b border-gray-100">
                 <img
-                    src={conversation.avatar}
-                    alt={conversation.name}
+                    src={conversation.avatar || DEFAULT_AVATAR}
+                    alt={conversation.name || 'Người dùng'}
                     className="w-16 h-16 rounded-full object-cover border-2 border-[#146C43]/20 mb-3"
                 />
                 <h3 className="text-sm font-bold text-gray-900">{conversation.name}</h3>

@@ -1,19 +1,24 @@
 import { useState } from 'react';
 import { Search, ShieldCheck } from 'lucide-react';
 
+const DEFAULT_AVATAR =
+    'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=100&q=80';
+
 const ChatSidebarCustomer = ({
-    conversations,
+    conversations = [],
     selectedId,
+    loading = false,
     onSelectConversation,
 }) => {
     const [searchTerm, setSearchTerm] = useState('');
     const [filterType, setFilterType] = useState('all'); // 'all' | 'owner' | 'player'
 
-    // Lọc hội thoại theo từ khóa & phân loại
+    // Lọc hội thoại theo từ khóa & phân loại (an toàn khi trường từ BE có thể null)
     const filteredList = conversations.filter((conv) => {
+        const keyword = searchTerm.toLowerCase();
         const matchSearch =
-            conv.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            conv.lastMessage.toLowerCase().includes(searchTerm.toLowerCase());
+            (conv.name || '').toLowerCase().includes(keyword) ||
+            (conv.lastMessage || '').toLowerCase().includes(keyword);
         const matchType = filterType === 'all' || conv.role === filterType;
         return matchSearch && matchType;
     });
@@ -27,7 +32,7 @@ const ChatSidebarCustomer = ({
                         Tin nhắn
                     </h2>
                     <span className="bg-[#E8F5E9] text-[#146C43] text-xs font-bold px-2.5 py-0.5 rounded-full">
-                        {conversations.reduce((sum, c) => sum + c.unreadCount, 0)} mới
+                        {conversations.reduce((sum, c) => sum + (c.unreadCount || 0), 0)} mới
                     </span>
                 </div>
 
@@ -54,8 +59,8 @@ const ChatSidebarCustomer = ({
                             key={tab.key}
                             onClick={() => setFilterType(tab.key)}
                             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${filterType === tab.key
-                                    ? 'bg-[#146C43] text-white'
-                                    : 'bg-[#F8FAFC] text-gray-600 hover:bg-gray-100'
+                                ? 'bg-[#146C43] text-white'
+                                : 'bg-[#F8FAFC] text-gray-600 hover:bg-gray-100'
                                 }`}
                         >
                             {tab.label}
@@ -73,15 +78,15 @@ const ChatSidebarCustomer = ({
                             key={conv.id}
                             onClick={() => onSelectConversation(conv)}
                             className={`flex items-center gap-3 p-3 rounded-2xl cursor-pointer transition-all ${isSelected
-                                    ? 'bg-[#E8F5E9]/80 border border-[#146C43]/20'
-                                    : 'hover:bg-gray-50 border border-transparent'
+                                ? 'bg-[#E8F5E9]/80 border border-[#146C43]/20'
+                                : 'hover:bg-gray-50 border border-transparent'
                                 }`}
                         >
                             {/* Avatar + Chấm trạng thái Online */}
                             <div className="relative shrink-0">
                                 <img
-                                    src={conv.avatar}
-                                    alt={conv.name}
+                                    src={conv.avatar || DEFAULT_AVATAR}
+                                    alt={conv.name || 'Người dùng'}
                                     className="w-12 h-12 rounded-full object-cover border border-gray-200"
                                 />
                                 {conv.isOnline && (
@@ -117,8 +122,8 @@ const ChatSidebarCustomer = ({
                                 <div className="flex items-center justify-between gap-2">
                                     <p
                                         className={`text-xs truncate ${conv.unreadCount > 0
-                                                ? 'font-bold text-gray-900'
-                                                : 'text-gray-500'
+                                            ? 'font-bold text-gray-900'
+                                            : 'text-gray-500'
                                             }`}
                                     >
                                         {conv.lastMessage}
@@ -134,9 +139,17 @@ const ChatSidebarCustomer = ({
                     );
                 })}
 
-                {filteredList.length === 0 && (
+                {loading && (
                     <p className="text-center text-xs text-gray-400 py-8">
-                        Không tìm thấy cuộc trò chuyện nào.
+                        Đang tải cuộc trò chuyện...
+                    </p>
+                )}
+
+                {!loading && filteredList.length === 0 && (
+                    <p className="text-center text-xs text-gray-400 py-8">
+                        {conversations.length === 0
+                            ? 'Chưa có cuộc trò chuyện nào.'
+                            : 'Không tìm thấy cuộc trò chuyện nào.'}
                     </p>
                 )}
             </div>

@@ -1,4 +1,3 @@
-import React from 'react';
 import { Clock, MapPin, Calendar, CreditCard, Star, CheckCircle2 } from 'lucide-react';
 
 const BookingCardCustomer = ({ booking, isSelected, onSelect }) => {

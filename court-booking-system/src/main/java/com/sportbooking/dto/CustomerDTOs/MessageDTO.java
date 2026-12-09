@@ -1,9 +1,7 @@
 package com.sportbooking.dto.CustomerDTOs;
 
-import com.sportbooking.model.TaiKhoan;
 import lombok.*;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Setter
