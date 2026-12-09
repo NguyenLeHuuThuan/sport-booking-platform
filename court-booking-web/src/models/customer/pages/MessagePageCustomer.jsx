@@ -89,7 +89,7 @@ const MessagePageCustomer = () => {
     const [showInfoPanel, setShowInfoPanel] = useState(true);
     const [loadingConversations, setLoadingConversations] = useState(false);
 
-    // 1. Tải danh sách hội thoại từ Backend khi đã đăng nhập
+    // Tải danh sách hội thoại từ Backend khi đã đăng nhập
     useEffect(() => {
         if (!maTaiKhoan) return;
 
@@ -97,12 +97,12 @@ const MessagePageCustomer = () => {
         const fetchConversations = async () => {
             setLoadingConversations(true);
             try {
-                // Truyền maKhachHang hoặc maTaiKhoan tùy theo endpoint Backend bạn cấu hình
+                // Truyền maKhachHang hoặc maTaiKhoan
                 const data = await getCustomerConversations(maKhachHang || maTaiKhoan);
                 if (!isMounted) return;
 
                 const rawList = Array.isArray(data) ? data : [];
-                // Nếu API trả về dạng MessageSenderDTO thì gom nhóm; nếu đã map sẵn ở service thì giữ nguyên
+
                 const formattedList =
                     rawList.length > 0 && rawList[0].maTinNhan !== undefined
                         ? groupMessagesToConversations(rawList, maTaiKhoan)
@@ -124,7 +124,7 @@ const MessagePageCustomer = () => {
         };
     }, [maTaiKhoan, maKhachHang]);
 
-    // 2. Khi chọn một cuộc hội thoại, gọi API tải chi tiết lịch sử tin nhắn giữa 2 người
+    // Tải lịch sử tin nhắn & tự động nhận tin nhắn mới mỗi 3 giây
     useEffect(() => {
         if (!maTaiKhoan || !selectedId) return;
 
@@ -139,20 +139,28 @@ const MessagePageCustomer = () => {
                 );
 
                 setConversations((prev) =>
-                    prev.map((item) =>
-                        item.id === selectedId
-                            ? { ...item, messages: mappedMessages }
-                            : item
-                    )
+                    prev.map((item) => {
+                        if (item.id !== selectedId) return item;
+                        const lastMsg = mappedMessages[mappedMessages.length - 1];
+                        return {
+                            ...item,
+                            messages: mappedMessages,
+                            lastMessage: lastMsg ? lastMsg.text : item.lastMessage,
+                            lastTime: lastMsg ? lastMsg.time : item.lastTime,
+                        };
+                    })
                 );
             } catch (error) {
                 console.error('Không thể tải nội dung cuộc trò chuyện:', error);
             }
         };
 
-        fetchMessages();
+        fetchMessages(); // Gọi ngay lập tức khi vừa chọn hội thoại
+        const intervalId = setInterval(fetchMessages, 3000); // Tự động nhận tin mới mỗi 3s
+
         return () => {
             isMounted = false;
+            clearInterval(intervalId);
         };
     }, [maTaiKhoan, selectedId]);
 
@@ -175,7 +183,11 @@ const MessagePageCustomer = () => {
 
     // Gửi tin nhắn mới (cập nhật giao diện ngay lập tức + gọi API lưu DB)
     const handleSendMessage = async (receiverId, text) => {
-        if (!maTaiKhoan || !receiverId || !text.trim()) return;
+        if (!maTaiKhoan) {
+            alert('Không tìm thấy mã tài khoản đăng nhập. Vui lòng đăng nhập lại bằng tài khoản thật từ hệ thống.');
+            return;
+        }
+        if (!receiverId || !text.trim()) return;
 
         const now = new Date();
         const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(
@@ -226,6 +238,20 @@ const MessagePageCustomer = () => {
             }
         } catch (error) {
             console.error('Không thể gửi tin nhắn lên máy chủ:', error);
+            // Xóa tin nhắn tạm nếu lưu CSDL thất bại và báo lỗi rõ cho người dùng
+            setConversations((prev) =>
+                prev.map((item) =>
+                    item.id === receiverId
+                        ? {
+                            ...item,
+                            messages: (item.messages || []).filter(
+                                (m) => m.id !== optimisticMsg.id
+                            ),
+                        }
+                        : item
+                )
+            );
+            alert(error.message || 'Không thể gửi tin nhắn lên máy chủ.');
         }
     };
 

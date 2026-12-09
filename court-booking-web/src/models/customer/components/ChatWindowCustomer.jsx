@@ -1,14 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import {
-    Phone,
-    Info,
-    Send,
-    Image as ImageIcon,
-    CalendarPlus,
-    Smile,
-    CheckCheck,
-} from 'lucide-react';
-
+import { Phone, Info, Send, CheckCheck } from 'lucide-react';
 
 const DEFAULT_AVATAR =
     'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=100&q=80';
@@ -22,7 +13,7 @@ const ChatWindowCustomer = ({
     const [inputText, setInputText] = useState('');
     const messagesEndRef = useRef(null);
 
-    // Tự động cuộn xuống cuối khi có tin nhắn mới
+    // tự đọng cuộn khung chat xuống tin nhắn mới nhất
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, [conversation?.messages]);
@@ -37,15 +28,17 @@ const ChatWindowCustomer = ({
 
     const handleSubmit = (e) => {
         e.preventDefault();
-        if (!inputText.trim()) return;
-        onSendMessage(conversation.id, inputText.trim());
+        const trimmed = inputText.trim();
+        if (!trimmed) return;
+
+        onSendMessage(conversation.id, trimmed);
         setInputText('');
     };
 
     return (
         <div className="flex-1 flex flex-col bg-[#F8FAFC] h-full min-w-0">
             {/* 1. Header Khung Chat */}
-            <div className="h-18 bg-white border-b border-gray-100 px-5 py-3 flex items-center justify-between shrink-0">
+            <div className="bg-white border-b border-gray-100 px-5 py-3 flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-3 min-w-0">
                     <div className="relative shrink-0">
                         <img
@@ -54,7 +47,7 @@ const ChatWindowCustomer = ({
                             className="w-10 h-10 rounded-full object-cover"
                         />
                         {conversation.isOnline && (
-                            <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-white rounded-full"></span>
+                            <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-white rounded-full" />
                         )}
                     </div>
                     <div className="min-w-0">
@@ -65,10 +58,8 @@ const ChatWindowCustomer = ({
                             <span
                                 className={`w-1.5 h-1.5 rounded-full ${conversation.isOnline ? 'bg-green-500' : 'bg-gray-400'
                                     }`}
-                            ></span>
-                            <span>
-                                {conversation.isOnline ? 'Đang hoạt động' : 'Ngoại tuyến'}
-                            </span>
+                            />
+                            <span>{conversation.isOnline ? 'Đang hoạt động' : 'Ngoại tuyến'}</span>
                             {conversation.subtitle && (
                                 <>
                                     <span>•</span>
@@ -81,9 +72,9 @@ const ChatWindowCustomer = ({
                     </div>
                 </div>
 
-                {/* Các nút thao tác góc phải */}
                 <div className="flex items-center gap-2 shrink-0">
                     <button
+                        type="button"
                         onClick={() =>
                             alert(
                                 conversation.phone
@@ -97,6 +88,7 @@ const ChatWindowCustomer = ({
                         <Phone className="w-4 h-4" />
                     </button>
                     <button
+                        type="button"
                         onClick={onToggleInfoPanel}
                         title="Thông tin kèo & Sân"
                         className={`p-2.5 rounded-xl transition ${showInfoPanel
@@ -109,7 +101,7 @@ const ChatWindowCustomer = ({
                 </div>
             </div>
 
-            {/* 2. Thanh ghim ngữ cảnh đặt sân / kèo cầu lông */}
+            {/* 2. Thanh ghim ngữ cảnh đặt sân (nếu có) */}
             {conversation.pinnedContext && (
                 <div className="bg-[#EEF6F1] border-b border-[#146C43]/15 px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0">
                     <div className="flex items-center gap-2.5 text-xs">
@@ -120,7 +112,7 @@ const ChatWindowCustomer = ({
                             {conversation.pinnedContext.title}
                         </span>
                         <span className="text-gray-500 hidden sm:inline">
-                            • {conversation.pinnedContext.time}
+                            - {conversation.pinnedContext.time}
                         </span>
                     </div>
                     <span className="text-xs font-extrabold text-[#146C43]">
@@ -136,7 +128,7 @@ const ChatWindowCustomer = ({
                         Chưa có tin nhắn nào. Hãy bắt đầu cuộc trò chuyện!
                     </div>
                 ) : (
-                    (conversation.messages || []).map((msg) => {
+                    conversation.messages.map((msg) => {
                         const isMe = msg.sender === 'me';
                         return (
                             <div
@@ -158,7 +150,7 @@ const ChatWindowCustomer = ({
                                         : 'bg-white text-gray-800 border border-gray-100 rounded-bl-sm'
                                         }`}
                                 >
-                                    <p>{msg.text}</p>
+                                    <p className="break-words">{msg.text}</p>
                                     <div
                                         className={`flex items-center justify-end gap-1 mt-1 text-[10px] ${isMe ? 'text-green-200' : 'text-gray-400'
                                             }`}
@@ -174,49 +166,23 @@ const ChatWindowCustomer = ({
                 <div ref={messagesEndRef} />
             </div>
 
-
-
-            {/* 5. Thanh nhập tin nhắn dưới cùng */}
+            {/* 4. Thanh nhập tin nhắn */}
             <form
                 onSubmit={handleSubmit}
-                className="p-3.5 bg-white flex items-center gap-2.5 shrink-0"
+                className="p-3.5 bg-white border-t border-gray-100 flex items-center gap-2.5 shrink-0"
             >
-                <button
-                    type="button"
-                    title="Gửi hình ảnh"
-                    className="p-2 text-gray-400 hover:text-[#146C43] hover:bg-gray-100 rounded-xl transition"
-                >
-                    <ImageIcon className="w-5 h-5" />
-                </button>
-
-                <button
-                    type="button"
-                    onClick={() =>
-                        onSendMessage(
-                            conversation.id,
-                            '🏸 Mình gửi lời mời ghép sân cầu lông vào tối mai lúc 19:00 nhé!'
-                        )
-                    }
-                    title="Gửi thẻ mời đánh cầu"
-                    className="p-2 text-gray-400 hover:text-[#146C43] hover:bg-gray-100 rounded-xl transition"
-                >
-                    <CalendarPlus className="w-5 h-5" />
-                </button>
-
-                <div className="flex-1 relative">
-                    <input
-                        type="text"
-                        value={inputText}
-                        onChange={(e) => setInputText(e.target.value)}
-                        placeholder="Nhập tin nhắn trao đổi lịch sân..."
-                        className="w-full bg-[#F8FAFC] border border-gray-200/80 rounded-xl pl-4 pr-10 py-2.5 text-xs sm:text-sm focus:outline-none focus:border-[#146C43] focus:bg-white transition"
-                    />
-                    <Smile className="w-4 h-4 text-gray-400 absolute right-3.5 top-1/2 -translate-y-1/2 cursor-pointer hover:text-gray-600" />
-                </div>
+                <input
+                    type="text"
+                    value={inputText}
+                    onChange={(e) => setInputText(e.target.value)}
+                    placeholder="Nhập tin nhắn trao đổi lịch sân..."
+                    className="flex-1 bg-[#F8FAFC] border border-gray-200/80 rounded-xl px-4 py-2.5 text-xs sm:text-sm focus:outline-none focus:border-[#146C43] focus:bg-white transition"
+                />
 
                 <button
                     type="submit"
-                    className="bg-[#146C43] hover:bg-[#0f5333] text-white p-2.5 px-4 rounded-xl flex items-center gap-1.5 text-xs font-semibold transition shadow-xs shrink-0"
+                    disabled={!inputText.trim()}
+                    className="bg-[#146C43] hover:bg-[#0f5333] disabled:bg-gray-300 disabled:cursor-not-allowed text-white p-2.5 px-4 rounded-xl flex items-center gap-1.5 text-xs font-semibold transition shadow-xs shrink-0"
                 >
                     <span className="hidden sm:inline">Gửi</span>
                     <Send className="w-4 h-4" />

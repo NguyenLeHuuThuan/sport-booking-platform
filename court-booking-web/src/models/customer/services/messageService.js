@@ -1,38 +1,58 @@
 import axios from 'axios';
 
-// Cấu hình Axios instance dùng chung cho các API tin nhắn của khách hàng
+const API_BASE_URL = 'http://localhost:8080/api/messages';
+
 const messageApi = axios.create({
-    baseURL: 'http://localhost:8080/api/messages',
+    baseURL: API_BASE_URL,
     headers: {
         'Content-Type': 'application/json',
     },
 });
 
-/**
- * Lấy danh sách tin nhắn / cuộc hội thoại của khách hàng theo mã khách hàng
- * GET /api/messages/sent/{maKhachHang}
- */
+const extractApiError = (error, fallbackMessage) => {
+    if (error.response) {
+        return new Error(
+            error.response.data?.message || `${fallbackMessage} (HTTP ${error.response.status})`
+        );
+    }
+    return new Error(
+        'Không kết nối được tới máy chủ Backend (http://localhost:8080). Vui lòng kiểm tra Spring Boot đã chạy/khởi động lại chưa hoặc kiểm tra CORS.'
+    );
+};
+
+// 1. Lấy danh sách hội thoại theo mã khách hàng
 export const getCustomerConversations = async (maKhachHang) => {
-    const response = await messageApi.get(`/sent/${maKhachHang}`);
-    return response.data;
+    try {
+        const response = await messageApi.get(`/sent/${maKhachHang}`);
+        return response.data;
+    } catch (error) {
+        throw extractApiError(error, 'Không thể tải danh sách hội thoại');
+    }
 };
 
-/**
- * Lấy toàn bộ tin nhắn giữa 2 tài khoản (user1 và user2 là maTaiKhoan)
- * GET /api/messages/conversation?user1=...&user2=...
- */
+// 2. Lấy lịch sử tin nhắn giữa 2 tài khoản
 export const getConversationMessages = async (user1, user2) => {
-    const response = await messageApi.get('/conversation', {
-        params: { user1, user2 },
-    });
-    return response.data;
+    try {
+        const response = await messageApi.get('/conversation', {
+            params: { user1, user2 },
+        });
+        return response.data;
+    } catch (error) {
+        throw extractApiError(error, 'Không thể tải lịch sử tin nhắn');
+    }
 };
 
-/**
- * Gửi tin nhắn mới lên Backend
- * POST /api/messages/send
- */
-export const sendCustomerMessage = async (payload) => {
-    const response = await messageApi.post('/send', payload);
-    return response.data;
+// 3. Gửi tin nhắn mới lên Server
+export const sendCustomerMessage = async ({ senderID, receiverID, content, attachment = null }) => {
+    try {
+        const response = await messageApi.post('/send', {
+            senderID,
+            receiverID,
+            content,
+            attachment,
+        });
+        return response.data;
+    } catch (error) {
+        throw extractApiError(error, 'Gửi tin nhắn thất bại');
+    }
 };

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Loader2, CalendarX2 } from 'lucide-react';
 import BookingCardCustomer from '../components/BookingCardCustomer';
 import BookingDetailCustomer from '../components/BookingDetailCustomer';
