@@ -1,69 +1,62 @@
-import { useState } from 'react';
-import { Plus, Search } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Plus, Search, Loader2, AlertCircle } from 'lucide-react';
 import CommunityPostCardCustomer from '../components/CommunityPostCardCustomer';
 import CommunityGuidesCustomer from '../components/CommunityGuidesCustomer';
+import { getCommunityPosts } from '../services/communityService';
 
-const MOCK_POSTS = [
-  {
-    id: 1,
-    authorName: 'Trần Quốc Bảo (FC Star)',
-    authorAvatar:
-      'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=100&q=80',
-    sportTag: '⚽ Bóng đá sân 7',
-    postedAt: '1 giờ trước',
-    matchSchedule: '19:30 Thứ Năm • Sân số 3 A-Sport',
-    statusLabel: 'Đang tìm đối',
-    desiredLevel: 'Trung bình khá (Thường xuyên đá tuần 1-2 trận, phối hợp ăn ý).',
-    spirit:
-      'Đá dưỡng sinh, văn minh vui vẻ, cam kết không đá xấu, không va chạm ác ý.',
-    uniform:
-      'Đội mình mặc áo Đỏ. Đội bạn vui lòng chuẩn bị áo khác màu (Trắng/Xanh/Vàng).',
-    depositNote:
-      'Đã cọc sân thành công qua ví SportHub, có sẵn nước mát & trọng tài điều khiển trận đấu.',
-    stadiumName: 'SVĐ A-Sport Hà Nội',
-    stadiumImage:
-      'https://images.unsplash.com/photo-1518605368461-1ee7e33f2587?auto=format&fit=crop&w=1000&q=80',
-    stadiumVerifiedTitle: 'Sân vận động đã xác thực bởi SportHub',
-    stadiumAmenities: 'Có chỗ để xe ô tô, phòng thay đồ máy lạnh, tủ gửi đồ cá nhân',
-    comments: [
-      {
-        id: 101,
-        author: 'Vũ Tuấn FC Thunder',
-        badge: 'Trung bình khá',
-        time: '15 phút trước',
-        avatar:
-          'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=100&q=80',
-        content:
-          'Bên mình sẵn 9 anh em toàn văn phòng văn minh. Đội bạn chốt giữ kèo nhé, mình nhắn Zalo trưởng đoàn rồi!',
-        replies: [],
-      },
-      {
-        id: 102,
-        author: 'Đặng Đình Khôi (FC Brothers)',
-        badge: 'Phong trào',
-        time: '42 phút trước',
-        avatar:
-          'https://images.unsplash.com/photo-1527980965255-d3b416303d12?auto=format&fit=crop&w=100&q=80',
-        content:
-          'Đội mình áo trắng, nếu FC Thunder không đá thì cho bên mình slot nhận kèo nhé đội bạn ơi!',
-        replies: [
-          {
-            id: 201,
-            author: 'Trần Quốc Bảo',
-            time: '10 phút trước',
-            avatar:
-              'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=100&q=80',
-            content:
-              '@Vũ Tuấn FC Thunder Mình đã nhận yêu cầu từ hệ thống và duyệt nhé! Hẹn anh em đúng 19h20 có mặt khởi động sân 3 nhé.',
-          },
-        ],
-      },
-    ],
-  },
-];
+const SPORT_TABS = ['Tất cả', 'Bóng đá', 'Cầu lông', 'Pickleball', 'Tennis'];
 
 const CommunityPageCustomer = () => {
+  const [posts, setPosts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [activeFilter, setActiveFilter] = useState('Tất cả');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Tải danh sách bài đăng cộng đồng & bình luận từ Backend
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchPosts = async () => {
+      try {
+        setLoading(true);
+        setError(null);
+        const data = await getCommunityPosts();
+        if (isMounted) {
+          setPosts(Array.isArray(data) ? data : []);
+        }
+      } catch (err) {
+        console.error('Lỗi tải bài đăng cộng đồng:', err);
+        if (isMounted) {
+          setError('Không thể tải dữ liệu cộng đồng từ máy chủ Backend (http://localhost:8080/api/community/posts).');
+        }
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    };
+
+    fetchPosts();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Lọc bài đăng theo môn thể thao và từ khóa tìm kiếm
+  const filteredPosts = posts.filter((post) => {
+    const matchSport =
+      activeFilter === 'Tất cả' ||
+      (post.sportTag || '').toLowerCase().includes(activeFilter.toLowerCase());
+
+    const keyword = searchQuery.trim().toLowerCase();
+    const matchSearch =
+      !keyword ||
+      (post.title || '').toLowerCase().includes(keyword) ||
+      (post.content || '').toLowerCase().includes(keyword) ||
+      (post.authorName || '').toLowerCase().includes(keyword) ||
+      (post.stadiumName || '').toLowerCase().includes(keyword);
+
+    return matchSport && matchSearch;
+  });
 
   return (
     <div className="max-w-7xl mx-auto">
@@ -74,14 +67,14 @@ const CommunityPageCustomer = () => {
             Cộng Đồng & Tìm Kèo Giao Hữu
           </h1>
           <p className="text-xs sm:text-sm text-gray-500 mt-1">
-            Kết nối đội bóng, ghép cặp cầu lông/pickleball và chia sẻ kinh nghiệm thi đấu.
+            Kết nối đội bóng, ghép cặp cầu lông/pickleball và theo dõi trao đổi kèo đấu.
           </p>
         </div>
 
         <button
           type="button"
-          onClick={() => alert('Mở form đăng tin tìm kèo mới')}
-          className="bg-[#146C43] hover:bg-[#0f5333] text-white text-xs font-bold px-5 py-3 rounded-xl flex items-center gap-2 transition shadow-xs self-start sm:self-auto"
+          onClick={() => alert('Tính năng đăng tin tìm kèo sẽ được bổ sung sau.')}
+          className="bg-[#146C43] hover:bg-[#0f5333] text-white text-xs font-bold px-5 py-3 rounded-xl flex items-center gap-2 transition shadow-xs self-start sm:self-auto cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           <span>Đăng tin tìm kèo</span>
@@ -91,14 +84,15 @@ const CommunityPageCustomer = () => {
       {/* Thanh filter nhanh */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div className="flex flex-wrap gap-2">
-          {['Tất cả', 'Bóng đá', 'Cầu lông', 'Pickleball', 'Tennis'].map((tab) => (
+          {SPORT_TABS.map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveFilter(tab)}
-              className={`px-4 py-2 rounded-full text-xs font-semibold transition ${activeFilter === tab
+              className={`px-4 py-2 rounded-full text-xs font-semibold transition cursor-pointer ${
+                activeFilter === tab
                   ? 'bg-[#146C43] text-white'
                   : 'bg-white text-gray-600 border border-gray-200/70 hover:bg-gray-50'
-                }`}
+              }`}
             >
               {tab}
             </button>
@@ -109,7 +103,9 @@ const CommunityPageCustomer = () => {
           <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Tìm kèo theo khu vực, tên đội..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Tìm kèo theo sân, tiêu đề, đội..."
             className="w-full bg-white border border-gray-200/80 rounded-full pl-9 pr-4 py-2 text-xs focus:outline-none focus:border-[#146C43]"
           />
         </div>
@@ -118,9 +114,31 @@ const CommunityPageCustomer = () => {
       {/* Bố cục chính 2 cột: Cột bài đăng (8/12) + Cột Cẩm nang bên phải (4/12) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-8 space-y-6">
-          {MOCK_POSTS.map((post) => (
-            <CommunityPostCardCustomer key={post.id} post={post} />
-          ))}
+          {loading && (
+            <div className="bg-white rounded-3xl border border-gray-100 p-10 flex items-center justify-center gap-2.5 text-sm text-gray-500">
+              <Loader2 className="w-5 h-5 animate-spin text-[#146C43]" />
+              <span>Đang tải bài đăng cộng đồng...</span>
+            </div>
+          )}
+
+          {!loading && error && (
+            <div className="bg-red-50 border border-red-200 text-red-700 rounded-3xl p-5 flex items-center gap-3 text-xs sm:text-sm">
+              <AlertCircle className="w-5 h-5 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {!loading && !error && filteredPosts.length === 0 && (
+            <div className="bg-white rounded-3xl border border-gray-100 p-10 text-center text-sm text-gray-400">
+              Không có bài đăng nào phù hợp.
+            </div>
+          )}
+
+          {!loading &&
+            !error &&
+            filteredPosts.map((post) => (
+              <CommunityPostCardCustomer key={post.id} post={post} />
+            ))}
         </div>
 
         <div className="lg:col-span-4">
