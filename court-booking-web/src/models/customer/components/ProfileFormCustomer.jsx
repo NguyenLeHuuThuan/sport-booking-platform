@@ -11,24 +11,39 @@ import {
     Contact,
 } from 'lucide-react';
 
-const ProfileFormCustomer = ({ formData, setFormData, onSave, onCancel }) => {
+// Danh sách trình độ kỹ thuật đồng bộ với dữ liệu mẫu trong SQL (bảng KhachHang)
+const SKILL_LEVEL_OPTIONS = [
+    'Mới chơi',
+    'Trung bình',
+    'Trung bình khá',
+    'Khá giỏi',
+    'Bán chuyên',
+];
+
+/**
+ * Form hiển thị và chỉnh sửa thông tin cá nhân & thể thao của khách hàng
+ * - Chỉ cho phép sửa khi người dùng bấm "Chỉnh sửa hồ sơ" (isEditing = true)
+ */
+const ProfileFormCustomer = ({ formData, setFormData, isEditing, isSaving, onSave, onCancel }) => {
     const [newSport, setNewSport] = useState('');
     const [showAddInput, setShowAddInput] = useState(false);
 
+    // Cập nhật giá trị khi người dùng nhập vào ô input/select
     const handleChange = (e) => {
         const { name, value } = e.target;
         setFormData((prev) => ({ ...prev, [name]: value }));
     };
 
-    // Xóa môn thể thao
+    // Xóa một môn thể thao khỏi danh sách yêu thích
     const handleRemoveSport = (sportToRemove) => {
+        if (!isEditing) return;
         setFormData((prev) => ({
             ...prev,
             favoriteSports: prev.favoriteSports.filter((s) => s !== sportToRemove),
         }));
     };
 
-    // Thêm môn thể thao mới
+    // Thêm môn thể thao mới vào danh sách yêu thích
     const handleAddSport = () => {
         const trimmed = newSport.trim();
         if (trimmed && !formData.favoriteSports.includes(trimmed)) {
@@ -40,6 +55,13 @@ const ProfileFormCustomer = ({ formData, setFormData, onSave, onCancel }) => {
         setNewSport('');
         setShowAddInput(false);
     };
+
+    // Style dùng chung cho input khi đang ở chế độ xem hoặc chế độ chỉnh sửa
+    const inputClass = `w-full text-gray-800 text-sm font-medium pl-4 pr-10 py-3 rounded-xl transition ${
+        isEditing
+            ? 'bg-white border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#146C43]/30 focus:border-[#146C43]'
+            : 'bg-[#EEF2F6] border border-transparent text-gray-600 cursor-not-allowed'
+    }`;
 
     return (
         <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 sm:p-7">
@@ -59,7 +81,7 @@ const ProfileFormCustomer = ({ formData, setFormData, onSave, onCancel }) => {
                     </div>
                 </div>
                 <span className="bg-[#E8F5E9] text-[#146C43] text-[11px] font-semibold px-3 py-1 rounded-full shrink-0">
-                    Đang khả dụng
+                    {formData.accountStatus || 'Đang mở'}
                 </span>
             </div>
 
@@ -77,7 +99,8 @@ const ProfileFormCustomer = ({ formData, setFormData, onSave, onCancel }) => {
                                 name="fullName"
                                 value={formData.fullName}
                                 onChange={handleChange}
-                                className="w-full bg-[#EEF2F6] text-gray-800 text-sm font-medium pl-4 pr-10 py-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#146C43]/30 focus:bg-white transition"
+                                disabled={!isEditing}
+                                className={inputClass}
                             />
                             <User className="w-4 h-4 text-gray-400 absolute right-3.5 top-1/2 -translate-y-1/2" />
                         </div>
@@ -93,7 +116,8 @@ const ProfileFormCustomer = ({ formData, setFormData, onSave, onCancel }) => {
                                 name="nickname"
                                 value={formData.nickname}
                                 onChange={handleChange}
-                                className="w-full bg-[#EEF2F6] text-gray-800 text-sm font-medium pl-4 pr-10 py-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#146C43]/30 focus:bg-white transition"
+                                disabled={!isEditing}
+                                className={inputClass}
                             />
                             <Award className="w-4 h-4 text-gray-400 absolute right-3.5 top-1/2 -translate-y-1/2" />
                         </div>
@@ -118,7 +142,8 @@ const ProfileFormCustomer = ({ formData, setFormData, onSave, onCancel }) => {
                                 name="phone"
                                 value={formData.phone}
                                 onChange={handleChange}
-                                className="w-full bg-[#EEF2F6] text-gray-800 text-sm font-medium pl-4 pr-10 py-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#146C43]/30 focus:bg-white transition"
+                                disabled={!isEditing}
+                                className={inputClass}
                             />
                             <Smartphone className="w-4 h-4 text-[#146C43] absolute right-3.5 top-1/2 -translate-y-1/2" />
                         </div>
@@ -140,7 +165,8 @@ const ProfileFormCustomer = ({ formData, setFormData, onSave, onCancel }) => {
                                 name="email"
                                 value={formData.email}
                                 onChange={handleChange}
-                                className="w-full bg-[#EEF2F6] text-gray-800 text-sm font-medium pl-4 pr-10 py-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#146C43]/30 focus:bg-white transition"
+                                disabled={!isEditing}
+                                className={inputClass}
                             />
                             <Mail className="w-4 h-4 text-[#146C43] absolute right-3.5 top-1/2 -translate-y-1/2" />
                         </div>
@@ -153,55 +179,61 @@ const ProfileFormCustomer = ({ formData, setFormData, onSave, onCancel }) => {
                         Môn thể thao yêu thích
                     </label>
                     <div className="bg-[#EEF2F6] p-3 rounded-xl flex flex-wrap items-center gap-2">
+                        {formData.favoriteSports.length === 0 && (
+                            <span className="text-xs text-gray-400">Chưa có môn thể thao nào</span>
+                        )}
                         {formData.favoriteSports.map((sport) => (
                             <span
                                 key={sport}
                                 className="bg-[#146C43] text-white text-xs font-semibold px-3 py-1.5 rounded-full inline-flex items-center gap-1.5"
                             >
                                 <span>{sport}</span>
-                                <button
-                                    type="button"
-                                    onClick={() => handleRemoveSport(sport)}
-                                    className="hover:bg-white/20 rounded-full p-0.5 transition"
-                                >
-                                    <X className="w-3 h-3" />
-                                </button>
+                                {isEditing && (
+                                    <button
+                                        type="button"
+                                        onClick={() => handleRemoveSport(sport)}
+                                        className="hover:bg-white/20 rounded-full p-0.5 transition cursor-pointer"
+                                    >
+                                        <X className="w-3 h-3" />
+                                    </button>
+                                )}
                             </span>
                         ))}
 
-                        {showAddInput ? (
-                            <div className="inline-flex items-center gap-1.5">
-                                <input
-                                    type="text"
-                                    value={newSport}
-                                    onChange={(e) => setNewSport(e.target.value)}
-                                    onKeyDown={(e) => e.key === 'Enter' && handleAddSport()}
-                                    placeholder="Nhập tên môn..."
-                                    autoFocus
-                                    className="bg-white text-xs px-3 py-1.5 rounded-full border border-gray-300 focus:outline-none focus:border-[#146C43] w-32"
-                                />
+                        {isEditing &&
+                            (showAddInput ? (
+                                <div className="inline-flex items-center gap-1.5">
+                                    <input
+                                        type="text"
+                                        value={newSport}
+                                        onChange={(e) => setNewSport(e.target.value)}
+                                        onKeyDown={(e) => e.key === 'Enter' && handleAddSport()}
+                                        placeholder="Nhập tên môn..."
+                                        autoFocus
+                                        className="bg-white text-xs px-3 py-1.5 rounded-full border border-gray-300 focus:outline-none focus:border-[#146C43] w-36"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={handleAddSport}
+                                        className="text-xs font-semibold text-[#146C43] px-2 cursor-pointer"
+                                    >
+                                        Thêm
+                                    </button>
+                                </div>
+                            ) : (
                                 <button
                                     type="button"
-                                    onClick={handleAddSport}
-                                    className="text-xs font-semibold text-[#146C43] px-2"
+                                    onClick={() => setShowAddInput(true)}
+                                    className="bg-white hover:bg-gray-50 text-gray-700 text-xs font-semibold px-3 py-1.5 rounded-full border border-gray-200/80 inline-flex items-center gap-1 transition cursor-pointer"
                                 >
-                                    Thêm
+                                    <Plus className="w-3.5 h-3.5" />
+                                    <span>Thêm môn</span>
                                 </button>
-                            </div>
-                        ) : (
-                            <button
-                                type="button"
-                                onClick={() => setShowAddInput(true)}
-                                className="bg-white hover:bg-gray-50 text-gray-700 text-xs font-semibold px-3 py-1.5 rounded-full border border-gray-200/80 inline-flex items-center gap-1 transition"
-                            >
-                                <Plus className="w-3.5 h-3.5" />
-                                <span>Thêm môn</span>
-                            </button>
-                        )}
+                            ))}
                     </div>
                 </div>
 
-                {/* Hàng 4: Trình độ kỹ thuật */}
+                {/* Hàng 4: Trình độ kỹ thuật (Khớp dữ liệu bảng KhachHang) */}
                 <div>
                     <label className="block text-xs font-bold text-gray-700 mb-1.5">
                         Trình độ kỹ thuật
@@ -210,55 +242,43 @@ const ProfileFormCustomer = ({ formData, setFormData, onSave, onCancel }) => {
                         name="skillLevel"
                         value={formData.skillLevel}
                         onChange={handleChange}
-                        className="w-full bg-[#EEF2F6] text-gray-800 text-sm font-medium px-4 py-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#146C43]/30 focus:bg-white transition cursor-pointer"
+                        disabled={!isEditing}
+                        className={`w-full text-gray-800 text-sm font-medium px-4 py-3 rounded-xl transition ${
+                            isEditing
+                                ? 'bg-white border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#146C43]/30 focus:border-[#146C43] cursor-pointer'
+                                : 'bg-[#EEF2F6] border border-transparent text-gray-600 cursor-not-allowed'
+                        }`}
                     >
-                        <option value="Mới chơi - Cơ bản (2.0 - 2.5)">
-                            Mới chơi - Cơ bản (2.0 - 2.5)
-                        </option>
-                        <option value="Trung bình - Khá (3.0 - 3.5 DUPR/NTRP)">
-                            Trung bình - Khá (3.0 - 3.5 DUPR/NTRP)
-                        </option>
-                        <option value="Khá - Giỏi (4.0 - 4.5)">
-                            Khá - Giỏi (4.0 - 4.5)
-                        </option>
-                        <option value="Bán chuyên / Giải phong trào (5.0+)">
-                            Bán chuyên / Giải phong trào (5.0+)
-                        </option>
+                        {SKILL_LEVEL_OPTIONS.map((opt) => (
+                            <option key={opt} value={opt}>
+                                {opt}
+                            </option>
+                        ))}
                     </select>
                 </div>
 
-                {/* Hàng 5: Ghi chú thi đấu */}
-                <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1.5">
-                        Ghi chú thi đấu / Kèo ưa thích
-                    </label>
-                    <textarea
-                        name="bioNote"
-                        rows={3}
-                        value={formData.bioNote}
-                        onChange={handleChange}
-                        className="w-full bg-[#EEF2F6] text-gray-700 text-sm leading-relaxed p-4 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#146C43]/30 focus:bg-white transition resize-none"
-                    />
-                </div>
-
-                {/* Hàng nút Hủy & Lưu thay đổi */}
-                <div className="flex items-center justify-end gap-3 pt-2">
-                    <button
-                        type="button"
-                        onClick={onCancel}
-                        className="bg-[#EEF2F6] hover:bg-gray-200 text-gray-700 text-xs font-semibold px-5 py-3 rounded-xl transition"
-                    >
-                        Hủy thay đổi
-                    </button>
-                    <button
-                        type="button"
-                        onClick={onSave}
-                        className="bg-[#146C43] hover:bg-[#0f5333] text-white text-xs font-semibold px-6 py-3 rounded-xl flex items-center gap-2 transition shadow-xs"
-                    >
-                        <Save className="w-4 h-4" />
-                        <span>Lưu thay đổi (Save Changes)</span>
-                    </button>
-                </div>
+                {/* Hàng nút Hủy & Lưu thay đổi: chỉ hiện khi đang bật chế độ Chỉnh sửa */}
+                {isEditing && (
+                    <div className="flex items-center justify-end gap-3 pt-2">
+                        <button
+                            type="button"
+                            onClick={onCancel}
+                            disabled={isSaving}
+                            className="bg-[#EEF2F6] hover:bg-gray-200 text-gray-700 text-xs font-semibold px-5 py-3 rounded-xl transition cursor-pointer disabled:opacity-50"
+                        >
+                            Hủy thay đổi
+                        </button>
+                        <button
+                            type="button"
+                            onClick={onSave}
+                            disabled={isSaving}
+                            className="bg-[#146C43] hover:bg-[#0f5333] text-white text-xs font-semibold px-6 py-3 rounded-xl flex items-center gap-2 transition shadow-xs cursor-pointer disabled:opacity-50"
+                        >
+                            <Save className="w-4 h-4" />
+                            <span>{isSaving ? 'Đang lưu...' : 'Lưu thay đổi'}</span>
+                        </button>
+                    </div>
+                )}
             </div>
         </div>
     );
