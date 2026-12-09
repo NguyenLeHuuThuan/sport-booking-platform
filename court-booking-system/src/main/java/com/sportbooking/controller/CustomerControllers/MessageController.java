@@ -1,6 +1,7 @@
 package com.sportbooking.controller.CustomerControllers;
 
 import com.sportbooking.dto.CustomerDTOs.MessageDTO;
+import com.sportbooking.dto.CustomerDTOs.MessageSenderDTO;
 import com.sportbooking.service.CustomerServices.MessageService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -24,4 +25,9 @@ public class MessageController {
         return ResponseEntity.ok(messages);
     }
 
+    @GetMapping("/sent/{maKhachHang}")
+    public ResponseEntity<List<MessageSenderDTO>> getSentMessagesByCustomer(@PathVariable String maKhachHang) {
+        List<MessageSenderDTO> sentMessages = messageService.getSentMessagesByCustomer(maKhachHang);
+        return ResponseEntity.ok(sentMessages);
+    }
 }
