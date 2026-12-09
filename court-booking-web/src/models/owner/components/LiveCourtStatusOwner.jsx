@@ -14,10 +14,12 @@ const STATE_STYLE = {
 
 // Tình trạng các sân ngay lúc này (dải cuối trang Tổng quan)
 const LiveCourtStatusOwner = ({ courts, now }) => {
-    const tiles = LIVE_ORDER.map((id) => courts.find((c) => c.id === id))
+    const ordered = LIVE_ORDER.map((id) => courts.find((c) => c.id === id)).filter(Boolean);
+    const activeCourts = (ordered.length > 0 ? ordered : courts.slice(0, 6));
+    const tiles = activeCourts
         .filter((court) => court && court.status !== 'cho_duyet')
         .map((court) => {
-            const sport = COURT_TYPE_BY_KEY[court.type].sport;
+            const sport = COURT_TYPE_BY_KEY[court.type]?.sport || 'bong_da';
             if (court.status === 'tam_ngung') return { court, state: 'paused', title: 'Tạm ngưng', detail: court.pauseNote ?? 'Đang bảo trì' };
             const live = getLiveState(court.id, now);
             if (live.state === 'playing') return { court, state: 'playing', title: PLAY_VERB[sport], detail: `Hết: ${formatTime(live.time)}` };

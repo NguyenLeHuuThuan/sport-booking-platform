@@ -33,6 +33,13 @@ const SlotCellStaff = ({ cell, isCurrent, matched, dimmed, now, onClick }) => {
                 </div>
             );
 
+        case SLOT_STATUS.NGOAI_GIO:
+            return (
+                <div title="Ngoài giờ mở cửa của cơ sở" className={`${common} justify-center bg-[#F6F8FA] text-gray-400`}>
+                    <span>Ngoài giờ</span>
+                </div>
+            );
+
         case SLOT_STATUS.DAT_TRUOC:
             return (
                 <button type="button" onClick={onClick} className={`${common} bg-[#E3EAF4] hover:bg-[#D6E0EE] text-gray-600`}>

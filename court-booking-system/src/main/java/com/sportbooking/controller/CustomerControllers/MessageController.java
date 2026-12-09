@@ -1,14 +1,12 @@
 package com.sportbooking.controller.CustomerControllers;
 
 import com.sportbooking.dto.CustomerDTOs.MessageDTO;
+import com.sportbooking.dto.CustomerDTOs.MessageSenderDTO;
 import com.sportbooking.service.CustomerServices.MessageService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
-import org.springframework.web.bind.annotation.CrossOrigin;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
@@ -25,5 +23,11 @@ public class MessageController {
         List<MessageDTO> messages = messageService.getConversation(user1, user2);
 
         return ResponseEntity.ok(messages);
+    }
+
+    @GetMapping("/sent/{maKhachHang}")
+    public ResponseEntity<List<MessageSenderDTO>> getSentMessagesByCustomer(@PathVariable String maKhachHang) {
+        List<MessageSenderDTO> sentMessages = messageService.getSentMessagesByCustomer(maKhachHang);
+        return ResponseEntity.ok(sentMessages);
     }
 }

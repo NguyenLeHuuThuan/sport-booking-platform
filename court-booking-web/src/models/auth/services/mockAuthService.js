@@ -7,9 +7,12 @@
 import { ROLES } from '../../../shares/utils/roles';
 
 const LOCAL_USERS_KEY = 'sporthub_registered_users';
+const MOCK_OTP_KEY = 'sporthub_mock_otps';
+const DEMO_OVERRIDES_KEY = 'sporthub_demo_password_overrides';
 const DEMO_PASSWORD = '123456';
+const OTP_TTL_MS = 5 * 60 * 1000;
 
-// Tài khoản thử nghiệm theo vai trò (mật khẩu chung: 123456)
+// Tài khoản thử nghiệm theo vai trò (mật khẩu mặc định: 123456)
 const DEMO_ACCOUNTS = [
   { email: 'admin@sporthub.vn', fullName: 'Hoàng Minh Trí', role: ROLES.ADMIN },
   { email: 'chusan@sporthub.vn', fullName: 'Phạm Quốc Bảo', role: ROLES.CHU_SAN },
@@ -17,28 +20,73 @@ const DEMO_ACCOUNTS = [
   { email: 'khachhang@sporthub.vn', fullName: 'Nguyễn Văn Minh', role: ROLES.KHACH_HANG },
 ];
 
-const getLocalUsers = () => {
+const readJson = (key, fallback) => {
   try {
-    const raw = localStorage.getItem(LOCAL_USERS_KEY);
-    return raw ? JSON.parse(raw) : [];
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
   } catch {
-    return [];
+    return fallback;
   }
 };
 
-const saveLocalUsers = (users) => {
-  localStorage.setItem(LOCAL_USERS_KEY, JSON.stringify(users));
+const writeJson = (key, value) => {
+  localStorage.setItem(key, JSON.stringify(value));
 };
 
+const getLocalUsers = () => readJson(LOCAL_USERS_KEY, []);
+const saveLocalUsers = (users) => writeJson(LOCAL_USERS_KEY, users);
+
+const getDemoOverrides = () => readJson(DEMO_OVERRIDES_KEY, {});
+const saveDemoOverrides = (overrides) => writeJson(DEMO_OVERRIDES_KEY, overrides);
+
+const getOtpMap = () => readJson(MOCK_OTP_KEY, {});
+const saveOtpMap = (otpMap) => writeJson(MOCK_OTP_KEY, otpMap);
+
 const findDemoAccount = (identifier) =>
-  DEMO_ACCOUNTS.find((a) => a.email === identifier.toLowerCase());
+  DEMO_ACCOUNTS.find((a) => a.email === (identifier || '').toLowerCase());
+
+const getDemoPassword = (email) => getDemoOverrides()[email.toLowerCase()] || DEMO_PASSWORD;
+
+const ensureAccountExists = (email) => {
+  const lower = email.toLowerCase();
+  const demo = findDemoAccount(lower);
+  if (demo) return { type: 'demo', account: demo };
+
+  const users = getLocalUsers();
+  const local = users.find((u) => u.email.toLowerCase() === lower);
+  if (local) return { type: 'local', account: local, users };
+
+  throw new Error('Không tìm thấy tài khoản nào khớp với email này.');
+};
+
+const validateStoredOtp = (email, otp) => {
+  const cleanOtp = (otp || '').trim();
+  if (!/^\d{6}$/.test(cleanOtp)) {
+    throw new Error('Mã OTP phải gồm đúng 6 chữ số.');
+  }
+
+  const otpMap = getOtpMap();
+  const record = otpMap[email.toLowerCase()];
+  if (!record) {
+    throw new Error('Chưa có mã OTP khôi phục hoặc mã đã được sử dụng. Vui lòng yêu cầu mã mới.');
+  }
+  if (Date.now() > record.expiresAt) {
+    delete otpMap[email.toLowerCase()];
+    saveOtpMap(otpMap);
+    throw new Error('Mã OTP đã hết hạn. Vui lòng yêu cầu mã mới.');
+  }
+  if (record.otp !== cleanOtp) {
+    throw new Error('Mã OTP không chính xác. Vui lòng kiểm tra lại.');
+  }
+  return otpMap;
+};
 
 export const mockAuth = {
   login(identifier, password) {
     // 1. Tài khoản thử nghiệm theo vai trò
     const demo = findDemoAccount(identifier);
     if (demo) {
-      if (password !== DEMO_PASSWORD) {
+      if (password !== getDemoPassword(demo.email)) {
         throw new Error('Sai email/số điện thoại hoặc mật khẩu. Vui lòng kiểm tra lại.');
       }
       return { ...demo };
@@ -63,28 +111,79 @@ export const mockAuth = {
   },
 
   register({ fullName, email, phone, password }) {
+    const lowerEmail = email.toLowerCase();
     const users = getLocalUsers();
-    if (users.some((u) => u.email.toLowerCase() === email.toLowerCase())) {
-      throw new Error('Email này đã được đăng ký. Vui lòng dùng email khác.');
+    if (findDemoAccount(lowerEmail) || users.some((u) => u.email.toLowerCase() === lowerEmail)) {
+      throw new Error('Email này đã được sử dụng.');
     }
     if (users.some((u) => u.phone === phone)) {
-      throw new Error('Số điện thoại này đã được sử dụng.');
+      throw new Error('Số điện thoại này đã được đăng ký.');
     }
-    users.push({ fullName, email, phone, password });
+    users.push({ fullName, email: lowerEmail, phone, password });
     saveLocalUsers(users);
     return { message: 'Đăng ký thành công' };
   },
 
   forgotPassword(email) {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    ensureAccountExists(cleanEmail);
+
+    const otp = String(Math.floor(100000 + Math.random() * 900000));
+    const otpMap = getOtpMap();
+    otpMap[cleanEmail] = { otp, expiresAt: Date.now() + OTP_TTL_MS };
+    saveOtpMap(otpMap);
+
     return {
-      message: `Liên kết khôi phục mật khẩu đã được gửi tới ${email}. Vui lòng kiểm tra hộp thư.`,
+      message: `Đã tạo mã OTP khôi phục mật khẩu cho ${cleanEmail} (mã kiểm thử: ${otp}, hiệu lực 5 phút).`,
+      otp,
+      expiresInMinutes: 5,
     };
   },
 
+  verifyOtp(email, otp) {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    ensureAccountExists(cleanEmail);
+    validateStoredOtp(cleanEmail, otp);
+    return { valid: true, message: 'Mã OTP hợp lệ. Bạn có thể đặt mật khẩu mới.' };
+  },
+
+  resetPassword(email, otp, newPassword, confirmPassword) {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    const cleanPassword = (newPassword || '').trim();
+    if (cleanPassword.length < 8) {
+      throw new Error('Mật khẩu mới phải có tối thiểu 8 ký tự.');
+    }
+    if (confirmPassword !== undefined && cleanPassword !== confirmPassword.trim()) {
+      throw new Error('Xác nhận mật khẩu mới không khớp.');
+    }
+
+    const found = ensureAccountExists(cleanEmail);
+    const otpMap = validateStoredOtp(cleanEmail, otp);
+
+    if (found.type === 'demo') {
+      const overrides = getDemoOverrides();
+      overrides[cleanEmail] = cleanPassword;
+      saveDemoOverrides(overrides);
+    } else {
+      found.account.password = cleanPassword;
+      saveLocalUsers(found.users);
+    }
+
+    delete otpMap[cleanEmail];
+    saveOtpMap(otpMap);
+    return { message: 'Đặt lại mật khẩu thành công! Vui lòng đăng nhập với mật khẩu mới.' };
+  },
+
   changePassword(email, currentPassword, newPassword) {
-    if (findDemoAccount(email || '')) {
-      if (currentPassword !== DEMO_PASSWORD) throw new Error('Mật khẩu hiện tại không đúng.');
-      return { message: 'Đổi mật khẩu thành công (chế độ thử nghiệm: tài khoản mẫu không lưu mật khẩu mới).' };
+    const demo = findDemoAccount(email || '');
+    if (demo) {
+      if (currentPassword !== getDemoPassword(demo.email)) {
+        throw new Error('Mật khẩu hiện tại không đúng.');
+      }
+      const overrides = getDemoOverrides();
+      overrides[demo.email.toLowerCase()] = newPassword;
+      saveDemoOverrides(overrides);
+      return { message: 'Đổi mật khẩu thành công.' };
     }
 
     const users = getLocalUsers();

@@ -5,6 +5,7 @@ import SidebarStaff from '../../models/staff/components/SidebarStaff';
 import StaffHeader from '../../models/staff/components/StaffHeader';
 import StaffFooter from '../../models/staff/components/StaffFooter';
 import ToastStackStaff from '../../models/staff/components/ToastStackStaff';
+import ConnectionBannerStaff from '../../models/staff/components/ConnectionBannerStaff';
 
 const StaffLayout = () => {
     const navigate = useNavigate();
@@ -22,6 +23,7 @@ const StaffLayout = () => {
 
                 <div className="ml-64 pt-16 min-h-screen flex flex-col min-w-0">
                     <main className="flex-1 p-6 min-w-0">
+                        <ConnectionBannerStaff />
                         <Outlet />
                     </main>
                     <StaffFooter />

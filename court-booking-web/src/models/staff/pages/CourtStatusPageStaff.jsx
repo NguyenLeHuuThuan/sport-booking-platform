@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { CalendarCog, CircleCheck, Activity, Wrench, TriangleAlert, Plus, LockOpen, CalendarClock } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { CalendarCog, CircleCheck, Activity, Wrench, TriangleAlert, Plus, LockOpen, CalendarClock, Info } from 'lucide-react';
 import PageHeaderStaff from '../components/PageHeaderStaff';
 import StatCardStaff from '../components/StatCardStaff';
 import ModalStaff from '../components/ModalStaff';
@@ -7,21 +7,16 @@ import { BTN, CARD, INPUT, LABEL, chipClass, segmentClass } from '../components/
 import { useStaffData } from '../context/staffDataContext';
 import { useNow } from '../hooks/useNowStaff';
 import {
-    BLOCK_TYPE,
-    BLOCK_TYPE_LABEL,
     BOOKING_STATUS,
     HINT_TONE,
-    SLOT_STATUS,
-    TIME_SLOTS,
-    formatSlotLabel,
-    formatSlotRange,
+    displayTime,
+    formatBookingTime,
     formatTimeAgo,
     getBookingEnd,
     getBookingStart,
-    getCurrentSlotIndex,
     getTimingHint,
-    resolveCell,
     toDateKey,
+    toMinutes,
 } from '../services/scheduleServiceStaff';
 import { INCIDENT_SEVERITY, INCIDENT_STATUS } from '../services/operationsServiceStaff';
 
@@ -50,34 +45,35 @@ const FILTERS = [
 ];
 
 const SEVERITY_OPTIONS = ['thap', 'trung_binh', 'cao'];
+const RELOAD_INTERVAL_MS = 30000;
 
-// Tình trạng của sân ngay tại khung giờ hiện tại
-const getLiveState = (court, { todayKey, currentIndex, bookings, blocks, now }) => {
-    if (currentIndex < 0) return { key: 'closed' };
-    const cell = resolveCell(court, currentIndex, todayKey, bookings, blocks, now);
-    switch (cell.status) {
-        case SLOT_STATUS.DANG_SU_DUNG:
-            return { key: 'playing', booking: cell.booking };
-        case SLOT_STATUS.DAT_TRUOC:
-            return { key: 'waiting', booking: cell.booking };
-        case SLOT_STATUS.BAO_TRI:
-            return { key: 'maintenance', block: cell.block };
-        case SLOT_STATUS.KHOA:
-            return { key: 'locked', block: cell.block };
-        case SLOT_STATUS.GIU_TAM:
-            return { key: 'hold', block: cell.block };
-        default:
-            return { key: 'ready' };
-    }
+// Cơ sở có đang mở cửa vào thời điểm `now` không
+const isOpenNow = (court, now) => {
+    if (!court.openTime || !court.closeTime) return true;
+    const minutes = now.getHours() * 60 + now.getMinutes();
+    return minutes >= toMinutes(court.openTime) && minutes < toMinutes(court.closeTime);
 };
 
-const CourtCard = ({ court, live, nextBooking, openIncidents, now, onBlock, onReopen, onReport }) => {
+// Tình trạng của sân ngay lúc này: theo trạng thái sân trong CSDL và các đơn hôm nay
+const getLiveState = (court, { todayKey, bookings, now }) => {
+    if (court.status === 'Bảo trì') return { key: 'maintenance', block: { note: 'Sân đang bảo trì, tạm ngừng nhận đặt' } };
+    const today = bookings.filter((b) => b.courtId === court.id && b.dateKey === todayKey);
+    const playing = today.find((b) => b.status === BOOKING_STATUS.DANG_SU_DUNG);
+    if (playing || court.status === 'Đang sử dụng') return { key: 'playing', booking: playing };
+    const waiting = today.find(
+        (b) => b.status === BOOKING_STATUS.CHO_NHAN_SAN && getBookingStart(b) <= now && getBookingEnd(b) > now
+    );
+    if (waiting) return { key: 'waiting', booking: waiting };
+    return { key: isOpenNow(court, now) ? 'ready' : 'closed' };
+};
+
+const CourtCard = ({ court, live, nextBooking, openIncidents, now, busy, onBlock, onReopen, onReport }) => {
     const meta = LIVE_STATUS[live.key];
     const { booking, block } = live;
     const hint = booking ? getTimingHint(booking, now) : null;
 
     let progress = null;
-    if (live.key === 'playing') {
+    if (live.key === 'playing' && booking) {
         const start = getBookingStart(booking).getTime();
         const end = getBookingEnd(booking).getTime();
         progress = Math.min(100, Math.max(0, ((now.getTime() - start) / (end - start)) * 100));
@@ -101,7 +97,7 @@ const CourtCard = ({ court, live, nextBooking, openIncidents, now, onBlock, onRe
                         <span className="text-[11px] text-gray-500 shrink-0">{booking.code}</span>
                     </div>
                     <p className={`text-xs mt-0.5 ${HINT_TONE[hint.tone]}`}>
-                        {formatSlotRange(booking.slotIndexes)} · {hint.text}
+                        {formatBookingTime(booking)} · {hint.text}
                     </p>
                     {progress !== null && (
                         <div className="mt-2 h-1.5 rounded-full bg-white overflow-hidden">
@@ -112,17 +108,17 @@ const CourtCard = ({ court, live, nextBooking, openIncidents, now, onBlock, onRe
             )}
 
             {block && (
-                <div className={`rounded-xl p-3 text-xs ${live.key === 'hold' ? 'bg-slate-50 text-slate-700' : 'bg-red-50 text-red-700'}`}>
-                    <p className="font-semibold">
-                        {BLOCK_TYPE_LABEL[block.type]} · {formatSlotRange(block.slotIndexes)}
-                    </p>
+                <div className="rounded-xl p-3 text-xs bg-red-50 text-red-700">
+                    <p className="font-semibold">Bảo trì · Cả ngày, đến khi mở lại</p>
                     <p className="mt-0.5">{block.note}</p>
                 </div>
             )}
 
             {!booking && !block && (
                 <div className="rounded-xl border border-dashed border-gray-200 p-3 text-xs text-gray-500">
-                    {live.key === 'closed' ? 'Cụm sân hoạt động từ 06:00 đến 24:00.' : 'Sân đang trống, có thể nhận khách vãng lai.'}
+                    {live.key === 'closed' && `Cơ sở mở cửa từ ${court.openTime} đến ${displayTime(court.closeTime)}.`}
+                    {live.key === 'ready' && 'Sân đang trống, có thể nhận khách vãng lai.'}
+                    {live.key === 'playing' && 'Sân đang được đánh dấu "Đang sử dụng" nhưng không có đơn nào đang nhận sân hôm nay.'}
                 </div>
             )}
 
@@ -131,7 +127,7 @@ const CourtCard = ({ court, live, nextBooking, openIncidents, now, onBlock, onRe
                     <CalendarClock className="w-3.5 h-3.5 shrink-0" />
                     {nextBooking ? (
                         <span className="truncate">
-                            Tiếp theo: <b className="text-gray-800">{TIME_SLOTS[nextBooking.slotIndexes[0]].start}</b> · {nextBooking.customer}
+                            Tiếp theo: <b className="text-gray-800">{nextBooking.startTime}</b> · {nextBooking.customer}
                         </span>
                     ) : (
                         'Không còn lịch đặt hôm nay'
@@ -146,12 +142,12 @@ const CourtCard = ({ court, live, nextBooking, openIncidents, now, onBlock, onRe
 
             <div className="mt-auto flex gap-2 pt-1">
                 {isBlocked ? (
-                    <button type="button" className={`${BTN.soft} flex-1 px-2`} onClick={onReopen}>
+                    <button type="button" className={`${BTN.soft} flex-1 px-2`} disabled={busy} onClick={onReopen}>
                         <LockOpen className="w-4 h-4" /> Mở lại sân
                     </button>
                 ) : (
-                    <button type="button" className={`${BTN.soft} flex-1 px-2`} onClick={onBlock}>
-                        <Wrench className="w-4 h-4" /> Bảo trì / Khóa
+                    <button type="button" className={`${BTN.soft} flex-1 px-2`} disabled={busy} onClick={onBlock}>
+                        <Wrench className="w-4 h-4" /> Chuyển bảo trì
                     </button>
                 )}
                 <button type="button" className={`${BTN.secondary} flex-1 px-2`} onClick={onReport}>
@@ -162,31 +158,14 @@ const CourtCard = ({ court, live, nextBooking, openIncidents, now, onBlock, onRe
     );
 };
 
-const BlockCourtModal = ({ court, cells, onClose, onSubmit }) => {
-    const [type, setType] = useState(BLOCK_TYPE.BAO_TRI);
-    const [slots, setSlots] = useState([]);
+// Chuyển cả sân sang "Bảo trì": sân ngừng nhận đặt cho đến khi mở lại
+const MaintenanceModal = ({ court, nextBooking, busy, error, onClose, onSubmit }) => {
     const [note, setNote] = useState('');
-    const [error, setError] = useState('');
-
-    const freeIndexes = cells.map((cell, i) => (cell.status === SLOT_STATUS.TRONG ? i : -1)).filter((i) => i >= 0);
-    const toggle = (i) => setSlots((list) => (list.includes(i) ? list.filter((x) => x !== i) : [...list, i]));
-
-    const submit = () => {
-        if (slots.length === 0) {
-            setError('Chọn ít nhất 1 khung giờ.');
-            return;
-        }
-        if (!note.trim()) {
-            setError('Nhập lý do để cả ca cùng nắm được.');
-            return;
-        }
-        onSubmit({ type, slotIndexes: slots, note: note.trim() });
-    };
 
     return (
         <ModalStaff
-            title={`Bảo trì / Khóa · ${court.name}`}
-            subtitle={<span className="text-xs text-gray-500">Áp dụng cho các khung giờ còn trống trong hôm nay</span>}
+            title={`Chuyển bảo trì · ${court.name}`}
+            subtitle={<span className="text-xs text-gray-500">Sân sẽ không nhận đặt và không check-in được cho đến khi mở lại</span>}
             onClose={onClose}
             width="max-w-lg"
             footer={
@@ -194,65 +173,26 @@ const BlockCourtModal = ({ court, cells, onClose, onSubmit }) => {
                     <button type="button" className={BTN.secondary} onClick={onClose}>
                         Hủy
                     </button>
-                    <button type="button" className={BTN.primary} onClick={submit}>
-                        Xác nhận
+                    <button type="button" className={BTN.dangerSolid} disabled={busy} onClick={() => onSubmit(note.trim())}>
+                        {busy ? 'Đang lưu...' : 'Xác nhận bảo trì'}
                     </button>
                 </>
             }
         >
             <div className="space-y-4">
-                <div>
-                    <p className={LABEL}>Loại</p>
-                    <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#EEF2F7]">
-                        <button type="button" className={segmentClass(type === BLOCK_TYPE.BAO_TRI)} onClick={() => setType(BLOCK_TYPE.BAO_TRI)}>
-                            Bảo trì sân
-                        </button>
-                        <button type="button" className={segmentClass(type === BLOCK_TYPE.KHOA)} onClick={() => setType(BLOCK_TYPE.KHOA)}>
-                            Khóa nội bộ
-                        </button>
-                    </div>
+                <div className="flex items-start gap-2 rounded-xl bg-sky-50 px-3 py-2.5 text-xs leading-relaxed text-sky-800">
+                    <Info className="w-4 h-4 shrink-0 mt-px" />
+                    <span>
+                        Không chuyển được khi sân đang có khách, hoặc còn đơn chờ nhận sân trong hôm nay: hãy hủy hoặc xử lý các đơn đó trước.
+                        {nextBooking && ` Đơn sắp tới hôm nay: ${nextBooking.code} lúc ${nextBooking.startTime}.`}
+                    </span>
                 </div>
-
                 <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                        <p className="text-xs font-semibold text-gray-700">Khung giờ</p>
-                        {freeIndexes.length > 0 && (
-                            <button type="button" onClick={() => setSlots(freeIndexes)} className="text-[11px] font-semibold text-[#146C43] hover:underline">
-                                Chọn tất cả khung trống
-                            </button>
-                        )}
-                    </div>
-                    <div className="grid grid-cols-3 gap-2">
-                        {TIME_SLOTS.map((slot, i) => {
-                            const free = cells[i].status === SLOT_STATUS.TRONG;
-                            const active = slots.includes(i);
-                            return (
-                                <button
-                                    key={slot.id}
-                                    type="button"
-                                    disabled={!free}
-                                    onClick={() => toggle(i)}
-                                    className={`rounded-lg border px-2 py-2 text-xs font-semibold transition ${active
-                                        ? 'border-red-500 bg-red-50 text-red-700'
-                                        : free
-                                            ? 'border-gray-200 text-gray-700 hover:border-gray-300'
-                                            : 'border-transparent bg-gray-50 text-gray-300 cursor-not-allowed'
-                                        }`}
-                                >
-                                    {formatSlotLabel(slot)}
-                                </button>
-                            );
-                        })}
-                    </div>
-                    {freeIndexes.length === 0 && <p className="text-xs text-gray-500 mt-2">Hôm nay sân không còn khung trống để khóa.</p>}
-                </div>
-
-                <div>
-                    <label htmlFor="block-note" className={LABEL}>
-                        Lý do
+                    <label htmlFor="maintenance-note" className={LABEL}>
+                        Lý do (ghi vào nhật ký ca)
                     </label>
                     <input
-                        id="block-note"
+                        id="maintenance-note"
                         value={note}
                         onChange={(e) => setNote(e.target.value)}
                         placeholder="Ví dụ: Thay lưới, vệ sinh mặt sân..."
@@ -337,16 +277,41 @@ const IncidentModal = ({ courts, defaultCourtId, onClose, onSubmit }) => {
 };
 
 const CourtStatusPageStaff = () => {
-    const { courts, bookings, blocks, incidents, addBlock, releaseBlockSlot, reportIncident, updateIncidentStatus, pushToast } =
+    const { courts, bookings, incidents, loadBookings, loadCourts, setCourtMaintenance, reportIncident, updateIncidentStatus, pushToast } =
         useStaffData();
     const now = useNow(30000);
     const [filter, setFilter] = useState('all');
     const [blockCourtId, setBlockCourtId] = useState(null);
+    const [maintenanceError, setMaintenanceError] = useState('');
+    const [busyCourtId, setBusyCourtId] = useState(null);
     const [incidentCourtId, setIncidentCourtId] = useState(null); // '' = mở form không chọn sẵn sân
 
     const todayKey = toDateKey(now);
-    const currentIndex = getCurrentSlotIndex(now);
-    const context = { todayKey, currentIndex, bookings, blocks, now };
+    const context = { todayKey, bookings, now };
+
+    // Tải trạng thái sân và đơn hôm nay, tự cập nhật định kỳ
+    useEffect(() => {
+        const load = () => Promise.all([loadCourts(), loadBookings(todayKey)]).catch((error) => pushToast(error.message, 'error'));
+        load();
+        const timer = setInterval(load, RELOAD_INTERVAL_MS);
+        return () => clearInterval(timer);
+    }, [todayKey, loadCourts, loadBookings, pushToast]);
+
+    // Bật / tắt bảo trì cho 1 sân; lỗi nghiệp vụ (409) hiện trong hộp thoại hoặc toast
+    const changeMaintenance = async (court, maintenance, note = '') => {
+        setBusyCourtId(court.id);
+        setMaintenanceError('');
+        try {
+            await setCourtMaintenance(court.id, maintenance, note);
+            pushToast(maintenance ? `Đã chuyển ${court.name} sang bảo trì` : `Đã mở lại ${court.name}`);
+            setBlockCourtId(null);
+        } catch (error) {
+            if (maintenance) setMaintenanceError(error.message);
+            else pushToast(error.message, 'error');
+        } finally {
+            setBusyCourtId(null);
+        }
+    };
     const courtName = (id) => courts.find((c) => c.id === id)?.name ?? id;
 
     const rows = courts.map((court) => {
@@ -377,7 +342,7 @@ const CourtStatusPageStaff = () => {
     );
 
     const blockCourt = courts.find((c) => c.id === blockCourtId) ?? null;
-    const blockCells = blockCourt ? TIME_SLOTS.map((_, i) => resolveCell(blockCourt, i, todayKey, bookings, blocks, now)) : [];
+    const blockRow = rows.find((r) => r.court.id === blockCourtId);
 
     return (
         <div className="space-y-4">
@@ -416,12 +381,13 @@ const CourtStatusPageStaff = () => {
                                 nextBooking={nextBooking}
                                 openIncidents={openIncidents}
                                 now={now}
-                                onBlock={() => setBlockCourtId(court.id)}
-                                onReport={() => setIncidentCourtId(court.id)}
-                                onReopen={() => {
-                                    releaseBlockSlot(live.block, currentIndex);
-                                    pushToast(`Đã mở lại ${court.name}`);
+                                busy={busyCourtId === court.id}
+                                onBlock={() => {
+                                    setMaintenanceError('');
+                                    setBlockCourtId(court.id);
                                 }}
+                                onReport={() => setIncidentCourtId(court.id)}
+                                onReopen={() => changeMaintenance(court, false)}
                             />
                         ))}
                     </div>
@@ -435,11 +401,13 @@ const CourtStatusPageStaff = () => {
                         <div>
                             <p className="text-[15px] font-semibold text-gray-900">Nhật ký sự cố</p>
                             <p className="text-xs text-gray-500">{openIncidentCount} sự cố đang mở</p>
+                            <p className="text-[11px] text-amber-700 mt-0.5">Lưu tạm trên trình duyệt (CSDL chưa có bảng sự cố)</p>
                         </div>
                         <button type="button" className={BTN.soft} onClick={() => setIncidentCourtId('')}>
                             <Plus className="w-4 h-4" /> Báo mới
                         </button>
                     </div>
+                    {sortedIncidents.length === 0 && <p className="text-sm text-gray-500">Chưa có sự cố nào trong phiên làm việc này.</p>}
                     <ul className="space-y-2 max-h-[calc(100vh-14rem)] overflow-y-auto pr-1">
                         {sortedIncidents.map((item) => (
                             <li key={item.id} className={`rounded-xl border p-3 ${item.status === 'da_xong' ? 'border-gray-100 opacity-70' : 'border-gray-200'}`}>
@@ -483,15 +451,13 @@ const CourtStatusPageStaff = () => {
             </div>
 
             {blockCourt && (
-                <BlockCourtModal
+                <MaintenanceModal
                     court={blockCourt}
-                    cells={blockCells}
+                    nextBooking={blockRow?.nextBooking}
+                    busy={busyCourtId === blockCourt.id}
+                    error={maintenanceError}
                     onClose={() => setBlockCourtId(null)}
-                    onSubmit={({ type, slotIndexes, note }) => {
-                        addBlock({ courtId: blockCourt.id, dateKey: todayKey, slotIndexes, type, note });
-                        pushToast(`${BLOCK_TYPE_LABEL[type]} ${blockCourt.name} · ${slotIndexes.length} khung giờ`);
-                        setBlockCourtId(null);
-                    }}
+                    onSubmit={(note) => changeMaintenance(blockCourt, true, note)}
                 />
             )}
 

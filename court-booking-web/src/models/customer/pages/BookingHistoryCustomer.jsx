@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Loader2, CalendarX2 } from 'lucide-react';
 import BookingCardCustomer from '../components/BookingCardCustomer';
 import BookingDetailCustomer from '../components/BookingDetailCustomer';
+import RequireLoginNoticeCustomer from '../components/RequireLoginNoticeCustomer';
+import { authService } from '../../auth/services/authService';
 
 const FILTER_TABS = [
     { key: 'all', label: 'Tất cả' },
@@ -12,6 +14,9 @@ const FILTER_TABS = [
 ];
 
 const BookingHistoryCustomer = () => {
+    // Kiểm tra trạng thái đăng nhập của khách hàng
+    const currentUser = authService.getCurrentUser();
+
     const [bookings, setBookings] = useState([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
@@ -22,6 +27,8 @@ const BookingHistoryCustomer = () => {
 
     // Load dữ liệu từ Backend khi đổi tab hoặc vào trang
     useEffect(() => {
+        if (!currentUser) return;
+
         let isMounted = true;
 
         const fetchBookings = async () => {
@@ -54,7 +61,12 @@ const BookingHistoryCustomer = () => {
         return () => {
             isMounted = false;
         };
-    }, [activeTab]);
+    }, [activeTab, currentUser]);
+
+    // Nếu chưa đăng nhập thì hiển thị thông báo "Bạn chưa có tài khoản"
+    if (!currentUser) {
+        return <RequireLoginNoticeCustomer />;
+    }
 
     // Tính số lượng từng tab dựa trên dữ liệu thực tế nhận từ Backend
     const getTabCount = (key) => {

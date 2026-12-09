@@ -42,7 +42,7 @@ const readCurrentUser = () => {
   }
 };
 
-// Lỗi nghiệp vụ do Backend trả về (400/401/403...) -> báo đúng nội dung từ server
+// Lỗi nghiệp vụ do Backend trả về (400/401/403/404/409...) -> báo đúng nội dung từ server
 const toServerError = (error, fallback) =>
   new Error(error.response?.data?.message || fallback, { cause: error });
 
@@ -50,25 +50,32 @@ const toServerError = (error, fallback) =>
 // - Máy chủ trả lỗi            -> báo lỗi của máy chủ.
 // - Không kết nối được máy chủ -> CHỈ khi chạy `npm run dev` mới dùng dữ liệu giả lập
 //                                 (mockAuthService); bản build production báo lỗi kết nối.
+const postWithDevFallback = async (path, payload, fallbackMessage, devFallback) => {
+  try {
+    const response = await authApi.post(path, payload);
+    return response.data;
+  } catch (error) {
+    if (error.response) throw toServerError(error, fallbackMessage);
+    if (import.meta.env.DEV) {
+      return devFallback();
+    }
+    throw new Error(NETWORK_ERROR_MESSAGE, { cause: error });
+  }
+};
+
 export const authService = {
   // Đăng nhập
   async login({ identifier, password, rememberMe }) {
     const cleanId = identifier.trim();
     const cleanPass = password.trim();
 
-    try {
-      const response = await authApi.post('/login', {
-        identifier: cleanId,
-        password: cleanPass,
-      });
-      return saveSession(response.data, cleanId, rememberMe);
-    } catch (error) {
-      if (error.response) throw toServerError(error, 'Sai thông tin đăng nhập hoặc mật khẩu.');
-      if (import.meta.env.DEV) {
-        return saveSession(mockAuth.login(cleanId, cleanPass), cleanId, rememberMe);
-      }
-      throw new Error(NETWORK_ERROR_MESSAGE, { cause: error });
-    }
+    const userData = await postWithDevFallback(
+      '/login',
+      { identifier: cleanId, password: cleanPass },
+      'Sai thông tin đăng nhập hoặc mật khẩu.',
+      () => mockAuth.login(cleanId, cleanPass)
+    );
+    return saveSession(userData, cleanId, rememberMe);
   },
 
   // Đăng ký tài khoản mới
@@ -80,50 +87,70 @@ export const authService = {
       password: password.trim(),
     };
 
-    try {
-      const response = await authApi.post('/register', payload);
-      return response.data;
-    } catch (error) {
-      if (error.response) throw toServerError(error, 'Không thể đăng ký tài khoản.');
-      if (import.meta.env.DEV) {
-        return mockAuth.register(payload);
-      }
-      throw new Error(NETWORK_ERROR_MESSAGE, { cause: error });
-    }
+    return postWithDevFallback(
+      '/register',
+      payload,
+      'Không thể đăng ký tài khoản.',
+      () => mockAuth.register(payload)
+    );
   },
 
-  // Khôi phục mật khẩu
+  // Yêu cầu mã OTP khôi phục mật khẩu
   async forgotPassword(email) {
     const cleanEmail = email.trim();
-    try {
-      const response = await authApi.post('/forgot-password', { email: cleanEmail });
-      return response.data;
-    } catch (error) {
-      if (error.response) throw toServerError(error, 'Không tìm thấy email trong hệ thống.');
-      if (import.meta.env.DEV) {
-        return mockAuth.forgotPassword(cleanEmail);
-      }
-      throw new Error(NETWORK_ERROR_MESSAGE, { cause: error });
-    }
+    return postWithDevFallback(
+      '/forgot-password',
+      { email: cleanEmail },
+      'Không tìm thấy email trong hệ thống.',
+      () => mockAuth.forgotPassword(cleanEmail)
+    );
+  },
+
+  // Kiểm tra mã OTP khôi phục mật khẩu
+  async verifyOtp({ email, otp }) {
+    const cleanEmail = email.trim();
+    const cleanOtp = otp.trim();
+    return postWithDevFallback(
+      '/verify-otp',
+      { email: cleanEmail, otp: cleanOtp },
+      'Mã OTP không hợp lệ hoặc đã hết hạn.',
+      () => mockAuth.verifyOtp(cleanEmail, cleanOtp)
+    );
+  },
+
+  // Đặt lại mật khẩu mới bằng mã OTP
+  async resetPassword({ email, otp, newPassword, confirmPassword }) {
+    const cleanEmail = email.trim();
+    const cleanOtp = otp.trim();
+    const cleanPassword = newPassword.trim();
+    const cleanConfirm = confirmPassword !== undefined ? confirmPassword.trim() : undefined;
+
+    return postWithDevFallback(
+      '/reset-password',
+      {
+        email: cleanEmail,
+        otp: cleanOtp,
+        newPassword: cleanPassword,
+        ...(cleanConfirm !== undefined ? { confirmPassword: cleanConfirm } : {}),
+      },
+      'Không thể đặt lại mật khẩu.',
+      () => mockAuth.resetPassword(cleanEmail, cleanOtp, cleanPassword, cleanConfirm)
+    );
   },
 
   // Đổi mật khẩu cho tài khoản đang đăng nhập
   async changePassword({ currentPassword, newPassword }) {
     const user = readCurrentUser();
-    try {
-      const response = await authApi.post('/change-password', {
+    return postWithDevFallback(
+      '/change-password',
+      {
         identifier: user?.email,
         currentPassword,
         newPassword,
-      });
-      return response.data;
-    } catch (error) {
-      if (error.response) throw toServerError(error, 'Không thể đổi mật khẩu.');
-      if (import.meta.env.DEV) {
-        return mockAuth.changePassword(user?.email, currentPassword, newPassword);
-      }
-      throw new Error(NETWORK_ERROR_MESSAGE, { cause: error });
-    }
+      },
+      'Không thể đổi mật khẩu.',
+      () => mockAuth.changePassword(user?.email, currentPassword, newPassword)
+    );
   },
 
   logout() {

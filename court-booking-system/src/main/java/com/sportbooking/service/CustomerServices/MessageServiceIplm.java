@@ -1,6 +1,7 @@
 package com.sportbooking.service.CustomerServices;
 
 import com.sportbooking.dto.CustomerDTOs.MessageDTO;
+import com.sportbooking.dto.CustomerDTOs.MessageSenderDTO;
 import com.sportbooking.model.TinNhan;
 import com.sportbooking.repository.CustomerRepositories.ChatRepository;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +30,12 @@ public class MessageServiceIplm implements MessageService{
                 .toList();
     }
 
+    @Override
+    public List<MessageSenderDTO> getSentMessagesByCustomer(String maKhachHang) {
+        // Repository đã trả về trực tiếp List<MessageSenderDTO> nên không cần map lại
+        return chat.findSentMessagesByCustomer(maKhachHang);
+    }
+
     private MessageDTO toDTO(TinNhan tinNhan){
         MessageDTO messageDTO = new MessageDTO();
 
@@ -43,8 +50,4 @@ public class MessageServiceIplm implements MessageService{
         return messageDTO;
     }
 
-    @Override
-    public MessageDTO sendMessage(MessageDTO message) {
-        return null;
-    }
 }

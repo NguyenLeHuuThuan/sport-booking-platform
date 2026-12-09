@@ -10,7 +10,7 @@ import { useNow } from '../hooks/useNowStaff';
 import { STAFF_PATHS } from '../routes/staffPaths';
 import {
     formatShortDate,
-    formatSlotRange,
+    formatBookingTime,
     formatTime,
     formatTimeAgo,
     getBookingStart,
@@ -296,7 +296,7 @@ const SupportPageStaff = () => {
                                                     </div>
                                                     <p className="text-xs text-gray-600 mt-1">{courtName(b.courtId)}</p>
                                                     <p className="text-[11px] text-gray-500">
-                                                        {formatSlotRange(b.slotIndexes)} · {formatShortDate(b.dateKey)}
+                                                        {formatBookingTime(b)} · {formatShortDate(b.dateKey)}
                                                     </p>
                                                 </button>
                                             </li>
