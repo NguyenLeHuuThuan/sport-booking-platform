@@ -4,6 +4,7 @@ import BookingCardCustomer from '../components/BookingCardCustomer';
 import BookingDetailCustomer from '../components/BookingDetailCustomer';
 import RequireLoginNoticeCustomer from '../components/RequireLoginNoticeCustomer';
 import { authService } from '../../auth/services/authService';
+import { getCustomerBookings } from '../services/bookingService';
 
 const FILTER_TABS = [
     { key: 'all', label: 'Tất cả' },
@@ -16,6 +17,7 @@ const FILTER_TABS = [
 const BookingHistoryCustomer = () => {
     // Kiểm tra trạng thái đăng nhập của khách hàng
     const currentUser = authService.getCurrentUser();
+    const maKH = currentUser?.maKhachHang || '';
 
     const [bookings, setBookings] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -25,9 +27,9 @@ const BookingHistoryCustomer = () => {
     // Mặc định là null: khi mới load chỉ hiển thị danh sách từ trên đổ xuống
     const [selectedBooking, setSelectedBooking] = useState(null);
 
-    // Load dữ liệu từ Backend khi đổi tab hoặc vào trang
+    // Load dữ liệu thật từ Backend theo maKH
     useEffect(() => {
-        if (!currentUser) return;
+        if (!maKH) return;
 
         let isMounted = true;
 
@@ -35,15 +37,9 @@ const BookingHistoryCustomer = () => {
             setLoading(true);
             setError(null);
             try {
-                // TODO: Thay thế đoạn này bằng lời gọi API thực tế tới Backend Java
-                // const params = activeTab !== 'all' ? `?status=${activeTab}` : '';
-                // const response = await fetch(`/api/customer/bookings${params}`);
-                // if (!response.ok) throw new Error('Không thể tải danh sách lịch đặt');
-                // const data = await response.json();
-                // if (isMounted) setBookings(Array.isArray(data) ? data : data.items || []);
-
+                const data = await getCustomerBookings(maKH);
                 if (isMounted) {
-                    setBookings([]);
+                    setBookings(Array.isArray(data) ? data : []);
                 }
             } catch (err) {
                 if (isMounted) {
@@ -61,7 +57,7 @@ const BookingHistoryCustomer = () => {
         return () => {
             isMounted = false;
         };
-    }, [activeTab, currentUser]);
+    }, [maKH]);
 
     // Nếu chưa đăng nhập thì hiển thị thông báo "Bạn chưa có tài khoản"
     if (!currentUser) {

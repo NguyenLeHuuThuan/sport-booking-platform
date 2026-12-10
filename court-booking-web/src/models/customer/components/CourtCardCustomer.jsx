@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom';
 import { Star, MapPin, Navigation, ChevronRight } from 'lucide-react';
 
 const DEFAULT_SPORT_IMAGES = {
@@ -10,6 +11,8 @@ const DEFAULT_SPORT_IMAGES = {
 const DEFAULT_IMAGE = 'https://images.unsplash.com/photo-1518605368461-1ee7e33f2587?auto=format&fit=crop&w=800&q=80';
 
 const CourtCard = ({ court }) => {
+    const navigate = useNavigate();
+    const courtId = court.id || court.maSan;
     // Chuẩn hóa dữ liệu linh hoạt (hỗ trợ cả schema DTO tiếng Anh lẫn Entity tiếng Việt)
     const courtName = court.name || court.tenSan || 'Sân thể thao';
     const sport = court.sportType || court.monTheThao || court.tenLoai || 'Thể thao';
@@ -118,7 +121,11 @@ const CourtCard = ({ court }) => {
                         <span className="text-xs text-gray-400">/giờ</span>
                     </div>
 
-                    <button className="w-full bg-[#146C43] hover:bg-[#0f5333] text-white text-sm font-semibold py-2.5 rounded-xl flex items-center justify-center gap-1 transition-colors cursor-pointer">
+                    <button
+                        type="button"
+                        onClick={() => navigate(`/customer/booking/${courtId}`)}
+                        className="w-full bg-[#146C43] hover:bg-[#0f5333] text-white text-sm font-semibold py-2.5 rounded-xl flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                    >
                         <span>Xem chi tiết & Đặt sân</span>
                         <ChevronRight className="w-4 h-4" />
                     </button>
