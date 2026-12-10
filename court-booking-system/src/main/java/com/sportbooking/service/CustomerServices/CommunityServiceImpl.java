@@ -1,6 +1,7 @@
 package com.sportbooking.service.CustomerServices;
 
 import com.sportbooking.dto.CustomerDTOs.CommunityCommentDTO;
+import com.sportbooking.dto.CustomerDTOs.CommunityCommentRequest;
 import com.sportbooking.dto.CustomerDTOs.CommunityPostDTO;
 import com.sportbooking.model.BaiDangCongDong;
 import com.sportbooking.model.CoSoSan;
@@ -10,13 +11,17 @@ import com.sportbooking.model.SanTheThao;
 import com.sportbooking.model.TaiKhoan;
 import com.sportbooking.model.YeuCauGhepTran;
 import com.sportbooking.repository.BaiDangCongDongRepository;
+import com.sportbooking.repository.KhachHangRepository;
+import com.sportbooking.repository.YeuCauGhepTranRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -26,6 +31,8 @@ public class CommunityServiceImpl implements CommunityService {
     private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
 
     private final BaiDangCongDongRepository baiDangCongDongRepository;
+    private final KhachHangRepository khachHangRepository;
+    private final YeuCauGhepTranRepository yeuCauGhepTranRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -34,6 +41,67 @@ public class CommunityServiceImpl implements CommunityService {
                 .filter(post -> !"Bị khóa".equalsIgnoreCase(post.getTrangThai()))
                 .map(this::toPostDTO)
                 .toList();
+    }
+
+    @Override
+    @Transactional
+    public CommunityCommentDTO addComment(CommunityCommentRequest request) {
+        String maBaiDang = request != null && request.getMaBaiDang() != null ? request.getMaBaiDang().trim() : "";
+        String maKhachHang = request != null && request.getMaKhachHang() != null ? request.getMaKhachHang().trim() : "";
+        String noiDung = request != null && request.getNoiDung() != null ? request.getNoiDung().trim() : "";
+
+        if (maBaiDang.isEmpty() || maKhachHang.isEmpty() || noiDung.isEmpty()) {
+            throw new IllegalArgumentException("Vui lòng nhập đầy đủ nội dung bình luận.");
+        }
+        if (noiDung.length() > 255) {
+            throw new IllegalArgumentException("Nội dung bình luận tối đa 255 ký tự.");
+        }
+
+        BaiDangCongDong baiDang = baiDangCongDongRepository.findById(maBaiDang)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy bài đăng cộng đồng."));
+
+        if ("Bị khóa".equalsIgnoreCase(baiDang.getTrangThai()) || "Đã hủy".equalsIgnoreCase(baiDang.getTrangThai())) {
+            throw new IllegalArgumentException("Bài đăng này hiện không cho phép bình luận.");
+        }
+
+        KhachHang khachHang = khachHangRepository.findById(maKhachHang)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy thông tin khách hàng."));
+
+        // Sinh mã YC- tối đa 15 ký tự (khớp VARCHAR(20) của bảng YeuCauGhepTran)
+        String maYeuCau = "YC-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase();
+
+        YeuCauGhepTran comment = YeuCauGhepTran.builder()
+                .maYeuCau(maYeuCau)
+                .baiDang(baiDang)
+                .khachHang(khachHang)
+                .loiNhan(noiDung)
+                .thoiGianGui(LocalDateTime.now())
+                .trangThai("Chờ duyệt")
+                .build();
+
+        YeuCauGhepTran saved = yeuCauGhepTranRepository.save(comment);
+        return toCommentDTO(saved);
+    }
+
+    @Override
+    @Transactional
+    public void deleteComment(String maYeuCau, String maKhachHang) {
+        String commentId = maYeuCau != null ? maYeuCau.trim() : "";
+        String customerId = maKhachHang != null ? maKhachHang.trim() : "";
+
+        if (commentId.isEmpty() || customerId.isEmpty()) {
+            throw new IllegalArgumentException("Thiếu mã bình luận hoặc mã khách hàng.");
+        }
+
+        YeuCauGhepTran yc = yeuCauGhepTranRepository.findById(commentId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy bình luận cần xóa."));
+
+        // Chỉ cho phép chính khách hàng đã gửi bình luận này xóa
+        if (yc.getKhachHang() == null || !customerId.equals(yc.getKhachHang().getMaKhachHang())) {
+            throw new IllegalArgumentException("Bạn chỉ có thể xóa bình luận của chính mình.");
+        }
+
+        yeuCauGhepTranRepository.delete(yc);
     }
 
     private CommunityPostDTO toPostDTO(BaiDangCongDong post) {
@@ -96,6 +164,7 @@ public class CommunityServiceImpl implements CommunityService {
 
         return CommunityCommentDTO.builder()
                 .id(yc.getMaYeuCau())
+                .maKhachHang(kh != null ? kh.getMaKhachHang() : null)
                 .author(author)
                 .badge(badge)
                 .avatar(kh != null ? kh.getAnhDaiDien() : null)

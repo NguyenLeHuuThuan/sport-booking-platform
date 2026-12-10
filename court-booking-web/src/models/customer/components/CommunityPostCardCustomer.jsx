@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
     MessageSquare,
     ShieldCheck,
@@ -7,7 +8,14 @@ import {
     Users,
     ChevronDown,
     ChevronUp,
+    Send,
+    Trash2,
+    LogIn,
 } from 'lucide-react';
+import {
+    addCommunityComment,
+    deleteCommunityComment,
+} from '../services/communityService';
 
 const DEFAULT_AVATAR =
     'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=100&q=80';
@@ -49,9 +57,62 @@ const getCommentStatusStyle = (status) => {
     }
 };
 
-const CommunityPostCardCustomer = ({ post }) => {
+const CommunityPostCardCustomer = ({
+    post,
+    currentMaKH = '',
+    onCommentAdded,
+    onCommentDeleted,
+}) => {
+    const navigate = useNavigate();
     const [showComments, setShowComments] = useState(true);
+    const [commentText, setCommentText] = useState('');
+    const [submitting, setSubmitting] = useState(false);
+    const [deletingId, setDeletingId] = useState(null);
+
     const comments = Array.isArray(post.comments) ? post.comments : [];
+
+    // Gửi bình luận mới lên Backend và cập nhật giao diện
+    const handleSendComment = async (e) => {
+        e.preventDefault();
+        if (!currentMaKH) {
+            alert('Vui lòng đăng nhập bằng tài khoản khách hàng để bình luận.');
+            return;
+        }
+        const cleanText = commentText.trim();
+        if (!cleanText || submitting) return;
+
+        setSubmitting(true);
+        try {
+            const savedComment = await addCommunityComment({
+                maBaiDang: post.id,
+                maKhachHang: currentMaKH,
+                noiDung: cleanText,
+            });
+            onCommentAdded?.(post.id, savedComment);
+            setCommentText('');
+            setShowComments(true);
+        } catch (error) {
+            alert(error.message || 'Không thể gửi bình luận.');
+        } finally {
+            setSubmitting(false);
+        }
+    };
+
+    // Xóa bình luận của chính khách hàng đang đăng nhập
+    const handleDeleteComment = async (commentId) => {
+        if (!currentMaKH || deletingId) return;
+        if (!window.confirm('Bạn có chắc muốn xóa bình luận này?')) return;
+
+        setDeletingId(commentId);
+        try {
+            await deleteCommunityComment(commentId, currentMaKH);
+            onCommentDeleted?.(post.id, commentId);
+        } catch (error) {
+            alert(error.message || 'Không thể xóa bình luận.');
+        } finally {
+            setDeletingId(null);
+        }
+    };
 
     return (
         <article className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 sm:p-7">
@@ -153,7 +214,7 @@ const CommunityPostCardCustomer = ({ post }) => {
                 </div>
             )}
 
-            {/* 4. Thanh tiêu đề phần bình luận (chỉ hiển thị để xem) */}
+            {/* 4. Khu vực Bình luận & Trao đổi */}
             <div className="pt-4 border-t border-gray-100">
                 <div className="flex items-center justify-between mb-4">
                     <div className="flex items-center gap-2">
@@ -182,7 +243,43 @@ const CommunityPostCardCustomer = ({ post }) => {
                     )}
                 </div>
 
-                {/* 5. Danh sách bình luận hiển thị cho người xem */}
+                {/* Form gửi bình luận (yêu cầu đăng nhập tài khoản khách hàng) */}
+                {currentMaKH ? (
+                    <form onSubmit={handleSendComment} className="flex items-center gap-2.5 mb-4">
+                        <input
+                            type="text"
+                            maxLength={255}
+                            value={commentText}
+                            onChange={(e) => setCommentText(e.target.value)}
+                            placeholder="Viết bình luận trao đổi kèo hoặc hỏi thêm thông tin sân..."
+                            className="flex-1 bg-[#F8FAFC] border border-gray-200/80 rounded-xl px-4 py-2.5 text-xs focus:outline-none focus:border-[#146C43] focus:bg-white transition"
+                        />
+                        <button
+                            type="submit"
+                            disabled={submitting || !commentText.trim()}
+                            className="bg-[#146C43] hover:bg-[#0f5333] disabled:opacity-50 text-white text-xs font-semibold px-4 py-2.5 rounded-xl flex items-center gap-1.5 transition shrink-0 cursor-pointer"
+                        >
+                            <Send className="w-3.5 h-3.5" />
+                            <span>{submitting ? 'Đang gửi...' : 'Gửi'}</span>
+                        </button>
+                    </form>
+                ) : (
+                    <div className="mb-4 bg-[#F8FAFC] border border-gray-200/70 rounded-xl px-4 py-2.5 flex items-center justify-between gap-3">
+                        <span className="text-xs text-gray-500">
+                            Đăng nhập bằng tài khoản khách hàng để gửi bình luận.
+                        </span>
+                        <button
+                            type="button"
+                            onClick={() => navigate('/login')}
+                            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#146C43] hover:underline shrink-0 cursor-pointer"
+                        >
+                            <LogIn className="w-3.5 h-3.5" />
+                            <span>Đăng nhập</span>
+                        </button>
+                    </div>
+                )}
+
+                {/* 5. Danh sách bình luận */}
                 {showComments && (
                     <div className="space-y-3">
                         {comments.length === 0 ? (
@@ -190,48 +287,67 @@ const CommunityPostCardCustomer = ({ post }) => {
                                 Chưa có bình luận nào cho bài đăng này.
                             </div>
                         ) : (
-                            comments.map((comment) => (
-                                <div
-                                    key={comment.id}
-                                    className="bg-[#F8FAFC] border border-gray-100 rounded-2xl p-4"
-                                >
-                                    <div className="flex items-start justify-between gap-2 mb-2">
-                                        <div className="flex items-center gap-2.5 min-w-0">
-                                            <img
-                                                src={resolveImageUrl(comment.avatar, DEFAULT_AVATAR)}
-                                                alt={comment.author}
-                                                className="w-8 h-8 rounded-full object-cover border border-gray-200 shrink-0"
-                                            />
-                                            <div className="flex flex-wrap items-center gap-2 min-w-0">
-                                                <span className="text-xs font-bold text-gray-900">
-                                                    {comment.author}
+                            comments.map((comment) => {
+                                const isOwnComment =
+                                    Boolean(currentMaKH) && comment.maKhachHang === currentMaKH;
+
+                                return (
+                                    <div
+                                        key={comment.id}
+                                        className="bg-[#F8FAFC] border border-gray-100 rounded-2xl p-4"
+                                    >
+                                        <div className="flex items-start justify-between gap-2 mb-2">
+                                            <div className="flex items-center gap-2.5 min-w-0">
+                                                <img
+                                                    src={resolveImageUrl(comment.avatar, DEFAULT_AVATAR)}
+                                                    alt={comment.author}
+                                                    className="w-8 h-8 rounded-full object-cover border border-gray-200 shrink-0"
+                                                />
+                                                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                                    <span className="text-xs font-bold text-gray-900">
+                                                        {comment.author}
+                                                    </span>
+                                                    {comment.badge && (
+                                                        <span className="bg-[#E6ECF5] text-gray-600 text-[10px] font-semibold px-2 py-0.5 rounded-md">
+                                                            {comment.badge}
+                                                        </span>
+                                                    )}
+                                                    {comment.status && (
+                                                        <span
+                                                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-md border ${getCommentStatusStyle(
+                                                                comment.status
+                                                            )}`}
+                                                        >
+                                                            {comment.status}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </div>
+
+                                            <div className="flex items-center gap-2 shrink-0">
+                                                <span className="text-[11px] text-gray-400">
+                                                    {formatDateTime(comment.time)}
                                                 </span>
-                                                {comment.badge && (
-                                                    <span className="bg-[#E6ECF5] text-gray-600 text-[10px] font-semibold px-2 py-0.5 rounded-md">
-                                                        {comment.badge}
-                                                    </span>
-                                                )}
-                                                {comment.status && (
-                                                    <span
-                                                        className={`text-[10px] font-semibold px-2 py-0.5 rounded-md border ${getCommentStatusStyle(
-                                                            comment.status
-                                                        )}`}
+                                                {isOwnComment && (
+                                                    <button
+                                                        type="button"
+                                                        disabled={deletingId === comment.id}
+                                                        onClick={() => handleDeleteComment(comment.id)}
+                                                        title="Xóa bình luận"
+                                                        className="p-1 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer disabled:opacity-50"
                                                     >
-                                                        {comment.status}
-                                                    </span>
+                                                        <Trash2 className="w-3.5 h-3.5" />
+                                                    </button>
                                                 )}
                                             </div>
                                         </div>
-                                        <span className="text-[11px] text-gray-400 shrink-0">
-                                            {formatDateTime(comment.time)}
-                                        </span>
-                                    </div>
 
-                                    <p className="pl-10 text-xs sm:text-[13px] text-gray-700 leading-relaxed">
-                                        {comment.content}
-                                    </p>
-                                </div>
-                            ))
+                                        <p className="pl-10 text-xs sm:text-[13px] text-gray-700 leading-relaxed">
+                                            {comment.content}
+                                        </p>
+                                    </div>
+                                );
+                            })
                         )}
                     </div>
                 )}

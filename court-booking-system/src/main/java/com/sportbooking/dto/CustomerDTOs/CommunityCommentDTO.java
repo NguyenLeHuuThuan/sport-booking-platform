@@ -18,6 +18,7 @@ import java.time.LocalDateTime;
 @Builder
 public class CommunityCommentDTO {
     private String id;
+    private String maKhachHang;
     private String author;
     private String badge;
     private String avatar;

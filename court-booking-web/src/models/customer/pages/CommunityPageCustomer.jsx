@@ -2,11 +2,16 @@ import { useEffect, useState } from 'react';
 import { Plus, Search, Loader2, AlertCircle } from 'lucide-react';
 import CommunityPostCardCustomer from '../components/CommunityPostCardCustomer';
 import CommunityGuidesCustomer from '../components/CommunityGuidesCustomer';
+import { authService } from '../../auth/services/authService';
 import { getCommunityPosts } from '../services/communityService';
 
 const SPORT_TABS = ['Tất cả', 'Bóng đá', 'Cầu lông', 'Pickleball', 'Tennis'];
 
 const CommunityPageCustomer = () => {
+  // Lấy thông tin khách hàng đang đăng nhập để phân quyền gửi và xóa bình luận
+  const currentUser = authService.getCurrentUser();
+  const currentMaKH = currentUser?.maKhachHang || '';
+
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -28,7 +33,7 @@ const CommunityPageCustomer = () => {
       } catch (err) {
         console.error('Lỗi tải bài đăng cộng đồng:', err);
         if (isMounted) {
-          setError('Không thể tải dữ liệu cộng đồng từ máy chủ Backend (http://localhost:8080/api/community/posts).');
+          setError(err.message || 'Không thể tải dữ liệu cộng đồng từ máy chủ Backend.');
         }
       } finally {
         if (isMounted) setLoading(false);
@@ -40,6 +45,31 @@ const CommunityPageCustomer = () => {
       isMounted = false;
     };
   }, []);
+
+  // Cập nhật danh sách bình luận trên giao diện ngay sau khi gửi thành công
+  const handleCommentAdded = (postId, newComment) => {
+    setPosts((prev) =>
+      prev.map((post) =>
+        post.id === postId
+          ? { ...post, comments: [newComment, ...(post.comments || [])] }
+          : post
+      )
+    );
+  };
+
+  // Xóa bình luận khỏi danh sách hiển thị ngay sau khi xóa trên Backend thành công
+  const handleCommentDeleted = (postId, commentId) => {
+    setPosts((prev) =>
+      prev.map((post) =>
+        post.id === postId
+          ? {
+              ...post,
+              comments: (post.comments || []).filter((c) => c.id !== commentId),
+            }
+          : post
+      )
+    );
+  };
 
   // Lọc bài đăng theo môn thể thao và từ khóa tìm kiếm
   const filteredPosts = posts.filter((post) => {
@@ -137,7 +167,13 @@ const CommunityPageCustomer = () => {
           {!loading &&
             !error &&
             filteredPosts.map((post) => (
-              <CommunityPostCardCustomer key={post.id} post={post} />
+              <CommunityPostCardCustomer
+                key={post.id}
+                post={post}
+                currentMaKH={currentMaKH}
+                onCommentAdded={handleCommentAdded}
+                onCommentDeleted={handleCommentDeleted}
+              />
             ))}
         </div>
 
