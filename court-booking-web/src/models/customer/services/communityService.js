@@ -32,6 +32,19 @@ export const getCommunityPosts = async () => {
 };
 
 /**
+ * Tạo bài đăng tìm kèo mới trên cộng đồng
+ * POST /api/community/posts
+ */
+export const createCommunityPost = async (payload) => {
+    try {
+        const response = await communityApi.post('/posts', payload);
+        return response.data;
+    } catch (error) {
+        throw extractApiError(error, 'Không thể đăng tin tìm kèo');
+    }
+};
+
+/**
  * Gửi bình luận mới cho bài đăng cộng đồng
  * POST /api/community/comments
  */

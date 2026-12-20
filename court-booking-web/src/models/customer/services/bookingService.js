@@ -71,3 +71,27 @@ export const getCustomerBookings = async (maKH) => {
         throw extractApiError(error, 'Không thể tải danh sách lịch đặt');
     }
 };
+
+// 6. Thanh toán đơn đặt sân đang chờ thanh toán
+export const payCustomerBooking = async (maDatSan, maKH, phuongThucTT) => {
+    try {
+        const response = await bookingApi.put(`/${encodeURIComponent(maDatSan)}/pay`, { phuongThucTT }, {
+            params: { maKH },
+        });
+        return response.data;
+    } catch (error) {
+        throw extractApiError(error, 'Thanh toán đơn đặt sân thất bại');
+    }
+};
+
+// 7. Hủy đơn đặt sân của khách hàng
+export const cancelCustomerBooking = async (maDatSan, maKH) => {
+    try {
+        const response = await bookingApi.put(`/${encodeURIComponent(maDatSan)}/cancel`, null, {
+            params: { maKH },
+        });
+        return response.data;
+    } catch (error) {
+        throw extractApiError(error, 'Hủy đơn đặt sân thất bại');
+    }
+};

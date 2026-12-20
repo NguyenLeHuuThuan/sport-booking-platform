@@ -1,4 +1,4 @@
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import CustomerLayout from '../../../layouts/CustomerLayout/customer';
 import HomePage from '../pages/HomePageCustomer';
 import BookingHistoryCustomer from '../pages/BookingHistoryCustomer';
@@ -6,6 +6,7 @@ import BookingCourtPageCustomer from '../pages/BookingCourtPageCustomer';
 import CommunityPageCustomer from '../pages/CommunityPageCustomer';
 import ProfilePageCustomer from '../pages/ProfilePageCustomer';
 import MessagePageCustomer from '../pages/MessagePageCustomer';
+import MembershipPageCustomer from '../pages/MembershipPageCustomer';
 
 const CustomerRoutes = () => {
     return (
@@ -20,7 +21,8 @@ const CustomerRoutes = () => {
                 <Route path="booking/:maSan" element={<BookingCourtPageCustomer />} />
                 <Route path="bookings" element={<BookingHistoryCustomer />} />
                 <Route path="messages" element={<MessagePageCustomer />} />
-                <Route path="vouchers" element={<div className="p-4">Trang Thẻ & Voucher</div>} />
+                <Route path="memberships" element={<MembershipPageCustomer />} />
+                <Route path="vouchers" element={<Navigate to="/customer/memberships" replace />} />
                 <Route path="profile" element={<ProfilePageCustomer />} />
             </Route>
         </Routes>

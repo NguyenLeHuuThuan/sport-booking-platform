@@ -1,6 +1,6 @@
 import { Clock, MapPin, Calendar, CreditCard, Star, CheckCircle2 } from 'lucide-react';
 
-const BookingCardCustomer = ({ booking, isSelected, onSelect }) => {
+const BookingCardCustomer = ({ booking, isSelected, onSelect, onPay, onRebook }) => {
     // Render badge trạng thái theo dữ liệu từ API
     const renderStatusBadge = () => {
         switch (booking.status) {
@@ -107,9 +107,9 @@ const BookingCardCustomer = ({ booking, isSelected, onSelect }) => {
                         type="button"
                         onClick={(e) => {
                             e.stopPropagation();
-                            // TODO: Điều hướng sang trang đặt lại sân này
+                            onRebook?.(booking);
                         }}
-                        className="text-xs font-semibold text-gray-700 bg-white border border-gray-200 hover:bg-gray-100 px-3 py-1.5 rounded-lg transition"
+                        className="text-xs font-semibold text-gray-700 bg-white border border-gray-200 hover:bg-gray-100 px-3 py-1.5 rounded-lg transition cursor-pointer"
                     >
                         Đặt lại sân này
                     </button>
@@ -136,9 +136,9 @@ const BookingCardCustomer = ({ booking, isSelected, onSelect }) => {
                             type="button"
                             onClick={(e) => {
                                 e.stopPropagation();
-                                // TODO: Gọi hàm/modal thanh toán đơn đặt sân
+                                onPay?.(booking);
                             }}
-                            className="bg-[#146C43] hover:bg-[#0f5333] text-white text-xs font-semibold px-4 py-2.5 rounded-xl flex items-center gap-1.5 transition shadow-xs"
+                            className="bg-[#146C43] hover:bg-[#0f5333] text-white text-xs font-semibold px-4 py-2.5 rounded-xl flex items-center gap-1.5 transition shadow-xs cursor-pointer"
                         >
                             <CreditCard className="w-3.5 h-3.5" />
                             <span>Thanh toán ngay</span>

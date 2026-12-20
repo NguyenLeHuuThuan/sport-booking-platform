@@ -11,4 +11,6 @@ public interface CustomerBookingService {
     CustomerBookingQuoteDTO calculateQuote(CustomerBookingQuoteRequest request);
     CustomerBookingResponseDTO createBooking(CustomerBookingCreateRequest request);
     List<CustomerBookingResponseDTO> getCustomerBookings(String maKH);
+    CustomerBookingResponseDTO payBooking(String maDatSan, String maKH, String phuongThucTT);
+    CustomerBookingResponseDTO cancelBooking(String maDatSan, String maKH);
 }

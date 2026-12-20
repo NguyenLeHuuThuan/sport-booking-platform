@@ -5,7 +5,7 @@ import {
     CalendarCheck,
     Users,
     MessageSquare,
-    Ticket,
+    CreditCard,
     User
 } from 'lucide-react';
 import Sidebar from '../../shares/Sidebar_Customer';
@@ -20,7 +20,7 @@ const CustomerLayout = () => {
         { path: '/customer/bookings', label: 'Lịch đặt', icon: CalendarCheck },
         { path: '/customer/community', label: 'Cộng đồng', icon: Users },
         { path: '/customer/messages', label: 'Tin nhắn', icon: MessageSquare },
-        { path: '/customer/vouchers', label: 'Thẻ & Voucher', icon: Ticket },
+        { path: '/customer/memberships', label: 'Thẻ thành viên', icon: CreditCard },
         { path: '/customer/profile', label: 'Tài khoản', icon: User },
     ];
 

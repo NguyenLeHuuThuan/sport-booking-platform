@@ -22,4 +22,6 @@ public class DanhSachSanDTO {
     private Double rating;
     private Integer reviews; // số lượt đánh giá
     private List<String> amentities; // tiện ích/ mô tả sân
+    private String gioMoCua;
+    private String gioDongCua;
 }

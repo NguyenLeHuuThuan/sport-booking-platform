@@ -233,6 +233,69 @@ public class CustomerBookingServiceImpl implements CustomerBookingService {
                 .toList();
     }
 
+    @Override
+    @Transactional
+    public CustomerBookingResponseDTO payBooking(String maDatSan, String maKH, String phuongThucTT) {
+        DonDatSan don = findOwnedBooking(maDatSan, maKH);
+        String status = don.getTrangThaiDon();
+        if (TrangThaiNghiepVu.DON_DA_HUY.equals(status)) {
+            throw new IllegalArgumentException("Đơn đặt sân này đã bị hủy, không thể thanh toán.");
+        }
+        if (TrangThaiNghiepVu.DON_DA_HOAN_THANH.equals(status) || TrangThaiNghiepVu.DON_DA_THANH_TOAN.equals(status)) {
+            throw new IllegalArgumentException("Đơn đặt sân này đã được thanh toán trước đó.");
+        }
+
+        HoaDon hoaDon = don.getHoaDon();
+        if (hoaDon != null) {
+            if (phuongThucTT != null && !phuongThucTT.isBlank()) {
+                hoaDon.setPhuongThucTT(phuongThucTT.trim());
+            }
+            hoaDon.setTrangThaiTT(TrangThaiNghiepVu.HD_DA_THANH_TOAN);
+            hoaDon.setNgayThanhToan(LocalDateTime.now());
+            if (hoaDon.getMaGiaoDich() == null || hoaDon.getMaGiaoDich().isBlank()) {
+                hoaDon.setMaGiaoDich("GD-" + UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase());
+            }
+        }
+        don.setTrangThaiDon(TrangThaiNghiepVu.DON_DA_THANH_TOAN);
+        DonDatSan saved = donDatSanRepository.save(don);
+        return toResponseDTO(saved);
+    }
+
+    @Override
+    @Transactional
+    public CustomerBookingResponseDTO cancelBooking(String maDatSan, String maKH) {
+        DonDatSan don = findOwnedBooking(maDatSan, maKH);
+        String status = don.getTrangThaiDon();
+        if (TrangThaiNghiepVu.DON_DA_HUY.equals(status)) {
+            throw new IllegalArgumentException("Đơn đặt sân này đã được hủy trước đó.");
+        }
+        if (TrangThaiNghiepVu.DON_DA_HOAN_THANH.equals(status) || TrangThaiNghiepVu.DON_DANG_SU_DUNG.equals(status)) {
+            throw new IllegalArgumentException("Không thể hủy đơn đang sử dụng hoặc đã hoàn thành.");
+        }
+
+        don.setTrangThaiDon(TrangThaiNghiepVu.DON_DA_HUY);
+        HoaDon hoaDon = don.getHoaDon();
+        if (hoaDon != null && TrangThaiNghiepVu.HD_DA_THANH_TOAN.equals(hoaDon.getTrangThaiTT())) {
+            hoaDon.setTrangThaiTT(TrangThaiNghiepVu.HD_DA_HOAN_TIEN);
+        }
+        DonDatSan saved = donDatSanRepository.save(don);
+        return toResponseDTO(saved);
+    }
+
+    private DonDatSan findOwnedBooking(String maDatSan, String maKH) {
+        String bookingId = maDatSan != null ? maDatSan.trim() : "";
+        String customerId = maKH != null ? maKH.trim() : "";
+        if (bookingId.isEmpty() || customerId.isEmpty()) {
+            throw new IllegalArgumentException("Thiếu mã đơn đặt sân hoặc mã khách hàng.");
+        }
+        DonDatSan don = donDatSanRepository.findById(bookingId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đơn đặt sân."));
+        if (don.getKhachHang() == null || !customerId.equals(don.getKhachHang().getMaKhachHang())) {
+            throw new IllegalArgumentException("Bạn không có quyền thao tác trên đơn đặt sân này.");
+        }
+        return don;
+    }
+
     private SanTheThao validateAndGetCourt(String maSan, LocalDate ngayDat, LocalTime gioBatDau, LocalTime gioKetThuc) {
         if (maSan == null || maSan.isBlank()) {
             throw new IllegalArgumentException("Vui lòng chọn sân thể thao.");
@@ -326,9 +389,16 @@ public class CustomerBookingServiceImpl implements CustomerBookingService {
         String statusKey = mapUiStatus(don.getTrangThaiDon());
         long minutes = java.time.Duration.between(don.getGioBatDau(), don.getGioKetThuc()).toMinutes();
 
+        String maTaiKhoanChuSan = (facility != null && facility.getChuSan() != null && facility.getChuSan().getTaiKhoan() != null)
+                ? facility.getChuSan().getTaiKhoan().getMaTaiKhoan()
+                : null;
+
         return CustomerBookingResponseDTO.builder()
                 .id(don.getMaDatSan())
                 .code(don.getMaDatSan())
+                .maSan(san != null ? san.getMaSan() : null)
+                .maCoSo(facility != null ? facility.getMaCoSo() : null)
+                .maTaiKhoanChuSan(maTaiKhoanChuSan)
                 .maHoaDon(hoaDon != null ? hoaDon.getMaHoaDon() : null)
                 .maQRCheckIn(don.getMaQRCheckIn())
                 .status(statusKey)

@@ -69,4 +69,34 @@ public class CustomerBookingController {
     public ResponseEntity<List<CustomerBookingResponseDTO>> getCustomerBookings(@RequestParam String maKH) {
         return ResponseEntity.ok(customerBookingService.getCustomerBookings(maKH));
     }
+
+    @PutMapping("/{maDatSan}/pay")
+    public ResponseEntity<?> payBooking(
+            @PathVariable String maDatSan,
+            @RequestParam String maKH,
+            @RequestBody(required = false) Map<String, String> body) {
+        try {
+            String phuongThucTT = body != null ? body.get("phuongThucTT") : null;
+            return ResponseEntity.ok(customerBookingService.payBooking(maDatSan, maKH, phuongThucTT));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError()
+                    .body(Map.of("message", "Lỗi thanh toán đơn đặt sân: " + e.getMessage()));
+        }
+    }
+
+    @PutMapping("/{maDatSan}/cancel")
+    public ResponseEntity<?> cancelBooking(
+            @PathVariable String maDatSan,
+            @RequestParam String maKH) {
+        try {
+            return ResponseEntity.ok(customerBookingService.cancelBooking(maDatSan, maKH));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError()
+                    .body(Map.of("message", "Lỗi hủy đơn đặt sân: " + e.getMessage()));
+        }
+    }
 }

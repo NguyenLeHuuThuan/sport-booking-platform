@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import ChatSidebarCustomer from '../components/ChatSidebarCustomer';
 import ChatWindowCustomer from '../components/ChatWindowCustomer';
 import ChatInfoPanelCustomer from '../components/ChatInfoPanelCustomer';
@@ -79,6 +80,10 @@ const groupMessagesToConversations = (messages, currentAccountId) => {
 };
 
 const MessagePageCustomer = () => {
+    const [searchParams] = useSearchParams();
+    const targetPartnerId = searchParams.get('partnerId') || '';
+    const targetPartnerName = searchParams.get('partnerName') || '';
+
     // Lấy thông tin tài khoản đang đăng nhập
     const currentUser = authService.getCurrentUser();
     const maTaiKhoan = currentUser?.maTaiKhoan || '';
@@ -108,8 +113,30 @@ const MessagePageCustomer = () => {
                         ? groupMessagesToConversations(rawList, maTaiKhoan)
                         : rawList;
 
-                setConversations(formattedList);
-                setSelectedId((prev) => prev || (formattedList[0]?.id ?? null));
+                let finalConversations = formattedList;
+                if (targetPartnerId && !formattedList.some((c) => c.id === targetPartnerId)) {
+                    const isOwnerOrStaff =
+                        targetPartnerId.startsWith('STF-') || targetPartnerId.startsWith('OWN-');
+                    finalConversations = [
+                        {
+                            id: targetPartnerId,
+                            name: targetPartnerName || targetPartnerId,
+                            avatar: null,
+                            isOnline: true,
+                            role: isOwnerOrStaff ? 'owner' : 'player',
+                            subtitle: isOwnerOrStaff ? 'Quản lý / Chủ cơ sở sân' : 'Bạn giao lưu',
+                            lastMessage: 'Bắt đầu cuộc trò chuyện mới',
+                            lastTime: '',
+                            rawTime: new Date(),
+                            unreadCount: 0,
+                            messages: [],
+                        },
+                        ...formattedList,
+                    ];
+                }
+
+                setConversations(finalConversations);
+                setSelectedId((prev) => targetPartnerId || prev || (finalConversations[0]?.id ?? null));
             } catch (error) {
                 console.error('Không thể tải danh sách hội thoại:', error);
                 if (isMounted) setConversations([]);
@@ -122,7 +149,7 @@ const MessagePageCustomer = () => {
         return () => {
             isMounted = false;
         };
-    }, [maTaiKhoan, maKhachHang]);
+    }, [maTaiKhoan, maKhachHang, targetPartnerId, targetPartnerName]);
 
     // Tải lịch sử tin nhắn & tự động nhận tin nhắn mới mỗi 3 giây
     useEffect(() => {
