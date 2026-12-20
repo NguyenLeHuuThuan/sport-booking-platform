@@ -12,6 +12,7 @@ import java.util.List;
 @Repository
 public interface DonDatSanRepository extends JpaRepository<DonDatSan, String> {
     List<DonDatSan> findByKhachHang_MaKhachHangOrderByNgayDatDescGioBatDauDesc(String maKhachHang);
+    List<DonDatSan> findByKhachHang_MaKhachHangAndTheThanhVienIsNotNullOrderByNgayDatDescGioBatDauDesc(String maKhachHang);
     List<DonDatSan> findBySanTheThao_CoSoSan_MaCoSoOrderByNgayDatDescGioBatDauDesc(String maCoSo);
     List<DonDatSan> findBySanTheThao_CoSoSan_MaCoSoAndNgayDat(String maCoSo, LocalDate ngayDat);
     List<DonDatSan> findAllByOrderByNgayDatDescGioBatDauDesc();

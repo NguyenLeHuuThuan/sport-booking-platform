@@ -12,6 +12,9 @@ import java.math.BigDecimal;
 public class CustomerBookingResponseDTO {
     private String id;
     private String code;
+    private String maSan;
+    private String maCoSo;
+    private String maTaiKhoanChuSan;
     private String maHoaDon;
     private String maQRCheckIn;
     private String status;

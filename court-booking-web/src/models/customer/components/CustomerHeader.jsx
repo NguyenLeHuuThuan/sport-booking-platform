@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, ChevronDown, LogIn, LogOut, User } from 'lucide-react';
+import axios from 'axios';
+import { Bell, ChevronDown, LogIn, LogOut, User, CheckCheck } from 'lucide-react';
 import { authService } from '../../auth/services/authService';
 import { getCustomerProfile } from '../services/profileService';
 
@@ -14,9 +15,13 @@ const CustomerHeader = () => {
     // Lấy thông tin người dùng đang đăng nhập (null nếu chưa đăng nhập)
     const currentUser = authService.getCurrentUser();
     const maKH = currentUser?.maKhachHang || '';
+    const maTaiKhoan = currentUser?.maTaiKhoan || '';
     const isLoggedIn = Boolean(currentUser);
 
     const [isMenuOpen, setIsMenuOpen] = useState(false);
+    const [isNotifOpen, setIsNotifOpen] = useState(false);
+    const [notifications, setNotifications] = useState([]);
+    const notifRef = useRef(null);
     const [customerInfo, setCustomerInfo] = useState({
         fullName: currentUser?.fullName || 'Khách hàng',
         membership: 'Thành viên SportHub',
@@ -48,16 +53,56 @@ const CustomerHeader = () => {
         };
     }, [maKH, currentUser?.fullName]);
 
-    // Tự động đóng menu tài khoản khi người dùng bấm ra ngoài
+    // Tải danh sách thông báo của tài khoản khách hàng
+    useEffect(() => {
+        if (!maTaiKhoan) return;
+        let isMounted = true;
+        axios
+            .get('http://localhost:8080/api/customer/notifications', { params: { maTaiKhoan } })
+            .then((res) => {
+                if (isMounted && Array.isArray(res.data)) {
+                    setNotifications(res.data);
+                }
+            })
+            .catch(() => {});
+        return () => {
+            isMounted = false;
+        };
+    }, [maTaiKhoan]);
+
+    // Tự động đóng menu tài khoản & thông báo khi người dùng bấm ra ngoài
     useEffect(() => {
         const handleClickOutside = (event) => {
             if (menuRef.current && !menuRef.current.contains(event.target)) {
                 setIsMenuOpen(false);
             }
+            if (notifRef.current && !notifRef.current.contains(event.target)) {
+                setIsNotifOpen(false);
+            }
         };
         document.addEventListener('mousedown', handleClickOutside);
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
+
+    const unreadCount = notifications.filter((n) => !n.read).length;
+
+    const handleMarkAllRead = async () => {
+        if (!maTaiKhoan) return;
+        setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+        await axios
+            .put('http://localhost:8080/api/customer/notifications/read-all', null, { params: { maTaiKhoan } })
+            .catch(() => {});
+    };
+
+    const handleMarkOneRead = async (notifId) => {
+        if (!maTaiKhoan) return;
+        setNotifications((prev) => prev.map((n) => (n.id === notifId ? { ...n, read: true } : n)));
+        await axios
+            .put(`http://localhost:8080/api/customer/notifications/${encodeURIComponent(notifId)}/read`, null, {
+                params: { maTaiKhoan },
+            })
+            .catch(() => {});
+    };
 
     // Xử lý đăng xuất: xóa phiên đăng nhập trong localStorage và điều hướng về trang đăng nhập
     const handleLogout = () => {
@@ -69,13 +114,64 @@ const CustomerHeader = () => {
     return (
         <header className="h-20 bg-[#F8FAFC] flex items-center justify-end px-8 sticky top-0 z-10">
             <div className="flex items-center gap-6">
-                {/* Nút thông báo có badge số 3 */}
-                <button className="relative p-2 text-gray-600 hover:bg-gray-200/60 rounded-full transition cursor-pointer">
-                    <Bell className="w-5 h-5" />
-                    <span className="absolute top-1 right-1 w-4 h-4 bg-red-500 text-white text-[10px] font-bold flex items-center justify-center rounded-full">
-                        3
-                    </span>
-                </button>
+                {/* Nút thông báo có dropdown danh sách thông báo */}
+                <div className="relative" ref={notifRef}>
+                    <button
+                        type="button"
+                        onClick={() => setIsNotifOpen((prev) => !prev)}
+                        className="relative p-2 text-gray-600 hover:bg-gray-200/60 rounded-full transition cursor-pointer"
+                    >
+                        <Bell className="w-5 h-5" />
+                        {unreadCount > 0 && (
+                            <span className="absolute top-1 right-1 min-w-4 h-4 px-1 bg-red-500 text-white text-[10px] font-bold flex items-center justify-center rounded-full">
+                                {unreadCount > 9 ? '9+' : unreadCount}
+                            </span>
+                        )}
+                    </button>
+
+                    {isNotifOpen && (
+                        <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-lg border border-gray-100 z-30 overflow-hidden">
+                            <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+                                <span className="text-sm font-bold text-gray-900">Thông báo</span>
+                                {unreadCount > 0 && (
+                                    <button
+                                        type="button"
+                                        onClick={handleMarkAllRead}
+                                        className="text-xs font-semibold text-[#146C43] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                                    >
+                                        <CheckCheck className="w-3.5 h-3.5" />
+                                        <span>Đọc tất cả</span>
+                                    </button>
+                                )}
+                            </div>
+                            <div className="max-h-72 overflow-y-auto divide-y divide-gray-50">
+                                {!isLoggedIn ? (
+                                    <p className="p-4 text-xs text-gray-500 text-center">
+                                        Đăng nhập để xem thông báo của bạn.
+                                    </p>
+                                ) : notifications.length === 0 ? (
+                                    <p className="p-4 text-xs text-gray-500 text-center">
+                                        Chưa có thông báo nào.
+                                    </p>
+                                ) : (
+                                    notifications.map((n) => (
+                                        <button
+                                            key={n.id}
+                                            type="button"
+                                            onClick={() => handleMarkOneRead(n.id)}
+                                            className={`w-full text-left px-4 py-3 hover:bg-gray-50 transition cursor-pointer ${
+                                                !n.read ? 'bg-[#E8F5E9]/40' : ''
+                                            }`}
+                                        >
+                                            <p className="text-xs font-bold text-gray-900">{n.title}</p>
+                                            <p className="text-xs text-gray-600 mt-0.5 line-clamp-2">{n.content}</p>
+                                        </button>
+                                    ))
+                                )}
+                            </div>
+                        </div>
+                    )}
+                </div>
 
                 {/* Nếu đã đăng nhập: hiển thị thông tin user + menu thả xuống (Hồ sơ / Đăng xuất) */}
                 {isLoggedIn ? (

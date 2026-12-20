@@ -2,6 +2,7 @@ package com.sportbooking.service.CustomerServices;
 
 import com.sportbooking.dto.CustomerDTOs.CommunityCommentDTO;
 import com.sportbooking.dto.CustomerDTOs.CommunityCommentRequest;
+import com.sportbooking.dto.CustomerDTOs.CommunityPostCreateRequest;
 import com.sportbooking.dto.CustomerDTOs.CommunityPostDTO;
 import com.sportbooking.model.BaiDangCongDong;
 import com.sportbooking.model.CoSoSan;
@@ -12,6 +13,7 @@ import com.sportbooking.model.TaiKhoan;
 import com.sportbooking.model.YeuCauGhepTran;
 import com.sportbooking.repository.BaiDangCongDongRepository;
 import com.sportbooking.repository.KhachHangRepository;
+import com.sportbooking.repository.TaiKhoanRepository;
 import com.sportbooking.repository.YeuCauGhepTranRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -32,6 +34,7 @@ public class CommunityServiceImpl implements CommunityService {
 
     private final BaiDangCongDongRepository baiDangCongDongRepository;
     private final KhachHangRepository khachHangRepository;
+    private final TaiKhoanRepository taiKhoanRepository;
     private final YeuCauGhepTranRepository yeuCauGhepTranRepository;
 
     @Override
@@ -41,6 +44,50 @@ public class CommunityServiceImpl implements CommunityService {
                 .filter(post -> !"Bị khóa".equalsIgnoreCase(post.getTrangThai()))
                 .map(this::toPostDTO)
                 .toList();
+    }
+
+    @Override
+    @Transactional
+    public CommunityPostDTO createPost(CommunityPostCreateRequest request) {
+        String maTaiKhoan = request != null && request.getMaTaiKhoan() != null ? request.getMaTaiKhoan().trim() : "";
+        String tieuDe = request != null && request.getTieuDe() != null ? request.getTieuDe().trim() : "";
+        String monTheThao = request != null && request.getMonTheThao() != null ? request.getMonTheThao().trim() : "";
+        String noiDung = request != null && request.getNoiDung() != null ? request.getNoiDung().trim() : "";
+
+        if (maTaiKhoan.isEmpty()) {
+            throw new IllegalArgumentException("Vui lòng đăng nhập để đăng tin tìm kèo.");
+        }
+        if (tieuDe.isEmpty() || monTheThao.isEmpty() || noiDung.isEmpty()) {
+            throw new IllegalArgumentException("Vui lòng nhập đầy đủ tiêu đề, môn thể thao và nội dung.");
+        }
+
+        TaiKhoan taiKhoan = taiKhoanRepository.findById(maTaiKhoan)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản người đăng."));
+
+        String loaiBaiDang = request.getLoaiBaiDang() != null && !request.getLoaiBaiDang().isBlank()
+                ? request.getLoaiBaiDang().trim()
+                : "Tìm đối giao lưu";
+        int soLuong = request.getSoLuongCanTuyen() != null && request.getSoLuongCanTuyen() > 0
+                ? request.getSoLuongCanTuyen()
+                : 2;
+
+        String maBaiDang = "BD-" + UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase();
+        BaiDangCongDong post = BaiDangCongDong.builder()
+                .maBaiDang(maBaiDang)
+                .taiKhoanDang(taiKhoan)
+                .loaiBaiDang(loaiBaiDang)
+                .tieuDe(tieuDe)
+                .monTheThao(monTheThao)
+                .trinhDoMongMuon(request.getTrinhDoMongMuon() != null ? request.getTrinhDoMongMuon().trim() : "Mọi trình độ")
+                .soLuongCanTuyen(soLuong)
+                .mucChiaSeChiPhi(request.getMucChiaSeChiPhi() != null ? request.getMucChiaSeChiPhi().trim() : "Chia đều")
+                .noiDung(noiDung)
+                .ngayDang(LocalDateTime.now())
+                .trangThai("Đang tìm đối")
+                .build();
+
+        BaiDangCongDong saved = baiDangCongDongRepository.save(post);
+        return toPostDTO(saved);
     }
 
     @Override

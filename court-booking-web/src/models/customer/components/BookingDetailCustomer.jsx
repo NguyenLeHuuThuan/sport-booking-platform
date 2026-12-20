@@ -16,8 +16,9 @@ import {
     X,
 } from 'lucide-react';
 
-const BookingDetailCustomer = ({ booking, onClose }) => {
+const BookingDetailCustomer = ({ booking, onClose, onContactOwner, onCancelOrReschedule }) => {
     const [copied, setCopied] = useState(false);
+    const [shared, setShared] = useState(false);
 
     if (!booking) return null;
 
@@ -27,6 +28,29 @@ const BookingDetailCustomer = ({ booking, onClose }) => {
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
     };
+
+    const handleOpenMaps = () => {
+        const query = [booking.facilityName, booking.address].filter(Boolean).join(', ');
+        if (!query) return;
+        window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`, '_blank', 'noopener,noreferrer');
+    };
+
+    const handleShareBooking = async () => {
+        const shareText = `Lịch đặt sân SportHub (${booking.code})\nSân: ${booking.courtName} - ${booking.facilityName}\nThời gian: ${booking.timeSlot} (${booking.dateText})\nĐịa chỉ: ${booking.address}`;
+        try {
+            if (navigator.share) {
+                await navigator.share({ title: `Lịch đặt sân ${booking.code}`, text: shareText });
+            } else {
+                await navigator.clipboard.writeText(shareText);
+            }
+            setShared(true);
+            setTimeout(() => setShared(false), 2500);
+        } catch {
+            // Người dùng hủy chia sẻ hoặc trình duyệt chặn clipboard
+        }
+    };
+
+    const canModify = booking.status === 'pending' || booking.status === 'confirmed';
 
     return (
         <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 sticky top-24">
@@ -140,7 +164,8 @@ const BookingDetailCustomer = ({ booking, onClose }) => {
                 </div>
                 <button
                     type="button"
-                    className="bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 text-xs font-semibold px-3.5 py-2 rounded-xl flex items-center gap-1.5 shrink-0 transition self-start sm:self-center"
+                    onClick={handleOpenMaps}
+                    className="bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 text-xs font-semibold px-3.5 py-2 rounded-xl flex items-center gap-1.5 shrink-0 transition self-start sm:self-center cursor-pointer"
                 >
                     <Navigation className="w-3.5 h-3.5 text-[#146C43]" />
                     <span>Mở Google Maps</span>
@@ -242,21 +267,25 @@ const BookingDetailCustomer = ({ booking, onClose }) => {
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
                 <button
                     type="button"
-                    className="sm:col-span-5 bg-[#146C43] hover:bg-[#0f5333] text-white text-xs font-semibold py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition shadow-xs"
+                    onClick={handleShareBooking}
+                    className="sm:col-span-5 bg-[#146C43] hover:bg-[#0f5333] text-white text-xs font-semibold py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition shadow-xs cursor-pointer"
                 >
-                    <Share2 className="w-4 h-4 shrink-0" />
-                    <span>Chia sẻ lịch với đồng đội</span>
+                    {shared ? <Check className="w-4 h-4 shrink-0" /> : <Share2 className="w-4 h-4 shrink-0" />}
+                    <span>{shared ? 'Đã sao chép lịch đấu!' : 'Chia sẻ lịch với đồng đội'}</span>
                 </button>
                 <button
                     type="button"
-                    className="sm:col-span-4 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold py-3 px-3 rounded-xl flex items-center justify-center gap-1.5 transition"
+                    onClick={() => onContactOwner?.(booking)}
+                    className="sm:col-span-4 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold py-3 px-3 rounded-xl flex items-center justify-center gap-1.5 transition cursor-pointer"
                 >
                     <MessageCircle className="w-4 h-4 shrink-0" />
                     <span>Liên hệ chủ sân</span>
                 </button>
                 <button
                     type="button"
-                    className="sm:col-span-3 bg-gray-100 hover:bg-gray-200/80 text-gray-700 text-xs font-semibold py-3 px-3 rounded-xl flex items-center justify-center gap-1.5 transition"
+                    disabled={!canModify}
+                    onClick={() => onCancelOrReschedule?.(booking)}
+                    className="sm:col-span-3 bg-gray-100 hover:bg-gray-200/80 text-gray-700 text-xs font-semibold py-3 px-3 rounded-xl flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                     <CalendarClock className="w-4 h-4 shrink-0" />
                     <span>Hủy / Đổi giờ</span>

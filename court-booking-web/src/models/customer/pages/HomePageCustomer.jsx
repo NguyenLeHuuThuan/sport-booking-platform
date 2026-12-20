@@ -38,12 +38,10 @@ const HomePage = () => {
   const [selectedArea, setSelectedArea] = useState('Tất cả khu vực');
   const [sortBy, setSortBy] = useState('rating');
 
-  // Hàm gọi API lấy danh sách sân từ Backend
   const fetchCourts = async () => {
     try {
       setLoading(true);
       setError(null);
-      // Gọi API từ Spring Boot Backend
       const response = await axios.get('http://localhost:8080/api/courts');
       setCourts(Array.isArray(response.data) ? response.data : []);
     } catch (err) {
@@ -54,30 +52,45 @@ const HomePage = () => {
     }
   };
 
-  // Hàm gọi API lấy danh sách khu vực (tỉnh/thành phố) từ Backend
-  const fetchRegion = async () => {
-    try {
-      const response = await axios.get("http://localhost:8080/api/regions");
-      const data = Array.isArray(response.data) ? response.data : [];
-
-      // Lọc bỏ trùng lặp và tương thích cả DTO Object ({ regionName: '...' }) lẫn mảng String
-      const regionNames = Array.from(
-        new Set(
-          data
-            .map((item) => (typeof item === 'string' ? item : item?.regionName || item?.tenTinhThanh || item?.name))
-            .filter(Boolean)
-        )
-      );
-
-      setRegions(regionNames);
-    } catch (error) {
-      console.error("Lỗi khi tải khu vực từ API:", error);
-    }
-  };
-
   useEffect(() => {
-    fetchCourts();
-    fetchRegion();
+    let active = true;
+    axios
+      .get('http://localhost:8080/api/courts')
+      .then((response) => {
+        if (!active) return;
+        setCourts(Array.isArray(response.data) ? response.data : []);
+        setError(null);
+      })
+      .catch((err) => {
+        if (!active) return;
+        console.error('Lỗi khi tải danh sách sân từ API:', err);
+        setError('Không thể kết nối đến máy chủ Backend (http://localhost:8080/api/courts). Hãy đảm bảo ứng dụng Spring Boot đang chạy.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    axios
+      .get('http://localhost:8080/api/regions')
+      .then((response) => {
+        if (!active) return;
+        const data = Array.isArray(response.data) ? response.data : [];
+        const regionNames = Array.from(
+          new Set(
+            data
+              .map((item) => (typeof item === 'string' ? item : item?.regionName || item?.tenTinhThanh || item?.name))
+              .filter(Boolean)
+          )
+        );
+        setRegions(regionNames);
+      })
+      .catch((err) => {
+        console.error('Lỗi khi tải khu vực từ API:', err);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleResetFilter = () => {
@@ -116,7 +129,26 @@ const HomePage = () => {
       matchesPrice = price > 300000;
     }
 
-    return matchesSearch && matchesSport && matchesArea && matchesPrice;
+    // 5. Tìm theo khung giờ hoạt động (Sáng: 05-12, Chiều: 12-18, Tối: >= 18)
+    let matchesTime = true;
+    if (selectedTime) {
+      const toMinutes = (hhmm, fallback) => {
+        if (!hhmm || !String(hhmm).includes(':')) return fallback;
+        const [h, m] = String(hhmm).split(':').map(Number);
+        return (h || 0) * 60 + (m || 0);
+      };
+      const openMin = toMinutes(court.gioMoCua, 5 * 60);
+      const closeMin = toMinutes(court.gioDongCua, 23 * 60);
+      if (selectedTime === 'Sáng') {
+        matchesTime = openMin < 12 * 60 && closeMin > 6 * 60;
+      } else if (selectedTime === 'Chiều') {
+        matchesTime = openMin < 18 * 60 && closeMin > 12 * 60;
+      } else if (selectedTime === 'Tối') {
+        matchesTime = closeMin >= 19 * 60;
+      }
+    }
+
+    return matchesSearch && matchesSport && matchesArea && matchesPrice && matchesTime;
   }).sort((a, b) => {
     if (sortBy === 'priceAsc') {
       const priceA = Number(a.price ?? a.giaThueThamKhao ?? 0);

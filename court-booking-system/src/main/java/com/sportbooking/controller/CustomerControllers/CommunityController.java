@@ -1,6 +1,7 @@
 package com.sportbooking.controller.CustomerControllers;
 
 import com.sportbooking.dto.CustomerDTOs.CommunityCommentRequest;
+import com.sportbooking.dto.CustomerDTOs.CommunityPostCreateRequest;
 import com.sportbooking.dto.CustomerDTOs.CommunityPostDTO;
 import com.sportbooking.service.CustomerServices.CommunityService;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +35,18 @@ public class CommunityController {
     @GetMapping("/posts")
     public ResponseEntity<List<CommunityPostDTO>> getCommunityPosts() {
         return ResponseEntity.ok(communityService.getCommunityPosts());
+    }
+
+    @PostMapping("/posts")
+    public ResponseEntity<?> createPost(@RequestBody CommunityPostCreateRequest request) {
+        try {
+            return ResponseEntity.ok(communityService.createPost(request));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError()
+                    .body(Map.of("message", "Lỗi đăng bài cộng đồng: " + e.getMessage()));
+        }
     }
 
     @PostMapping("/comments")
