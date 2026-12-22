@@ -3,6 +3,7 @@ package com.sportbooking.repository;
 import com.sportbooking.dto.CustomerDTOs.MessageSenderDTO;
 import com.sportbooking.model.TinNhan;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -22,6 +23,26 @@ public interface TinNhanRepository extends JpaRepository<TinNhan, String> {
         ORDER BY t.thoiGianGui ASC
     """)
     List<TinNhan> findConversationBetween(@Param("user1") String user1, @Param("user2") String user2);
+
+    @Query("""
+        SELECT t FROM TinNhan t
+        JOIN FETCH t.nguoiGui
+        JOIN FETCH t.nguoiNhan
+        WHERE t.nguoiGui.maTaiKhoan = :accountId
+           OR t.nguoiNhan.maTaiKhoan = :accountId
+        ORDER BY t.thoiGianGui ASC
+    """)
+    List<TinNhan> findAllInvolvingAccount(@Param("accountId") String accountId);
+
+    @Modifying
+    @Query("""
+        UPDATE TinNhan t
+        SET t.trangThaiDoc = true
+        WHERE t.nguoiGui.maTaiKhoan = :senderId
+          AND t.nguoiNhan.maTaiKhoan = :receiverId
+          AND t.trangThaiDoc = false
+    """)
+    int markMessagesAsRead(@Param("senderId") String senderId, @Param("receiverId") String receiverId);
 
     @Query("""
         SELECT new com.sportbooking.dto.CustomerDTOs.MessageSenderDTO(

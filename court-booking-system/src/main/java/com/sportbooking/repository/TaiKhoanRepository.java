@@ -14,6 +14,7 @@ import java.util.Optional;
 public interface TaiKhoanRepository extends JpaRepository<TaiKhoan, String> {
     Optional<TaiKhoan> findByTenDangNhapIgnoreCase(String tenDangNhap);
     boolean existsByTenDangNhapIgnoreCase(String tenDangNhap);
+    Optional<TaiKhoan> findFirstByVaiTro_MaVaiTroOrderByMaTaiKhoanAsc(String maVaiTro);
 
     // Đếm số tài khoản theo vai trò
     @Query("SELECT COUNT(t) FROM TaiKhoan t WHERE t.vaiTro.maVaiTro = :maVaiTro")
