@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Percent, Clock, ShieldAlert, Save } from 'lucide-react';
 
 const SettingsPlatformRulesAdmin = () => {

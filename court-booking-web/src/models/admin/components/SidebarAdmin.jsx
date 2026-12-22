@@ -25,8 +25,6 @@ const ADMIN_MENU_ITEMS = [
         label: 'Phê duyệt sân mới',
         icon: ShieldCheck,
         exact: true,
-        badge: 8,
-        badgeColor: 'bg-[#146C43] text-white',
     },
     {
         path: '/admin/users',
@@ -37,8 +35,6 @@ const ADMIN_MENU_ITEMS = [
         path: '/admin/community',
         label: 'Quản lý cộng đồng',
         icon: MessageSquareWarning,
-        badge: 3,
-        badgeColor: 'bg-red-100 text-red-600',
     },
     {
         path: '/admin/promotions',
@@ -49,7 +45,6 @@ const ADMIN_MENU_ITEMS = [
         path: '/admin/chat',
         label: 'Chat với Chủ sân',
         icon: MessageSquare,
-        dot: true,
     },
     {
         path: '/admin/settings',

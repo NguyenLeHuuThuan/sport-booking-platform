@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Layers, SlidersHorizontal, ShieldCheck } from 'lucide-react';
 import SettingsCategoriesAdmin from '../components/SettingsCategoriesAdmin';
 import SettingsPlatformRulesAdmin from '../components/SettingsPlatformRulesAdmin';

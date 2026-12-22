@@ -1,12 +1,12 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { ShieldCheck, KeyRound, Smartphone, Save } from 'lucide-react';
 
 const SettingsSecurityAdmin = () => {
     const [adminProfile, setAdminProfile] = useState({
-        fullName: 'Hoàng Minh Trí',
-        email: 'tri.hoang@sportsslot.vn',
-        phone: '0909 888 777',
-        twoFactorAuth: true,
+        fullName: '',
+        email: '',
+        phone: '',
+        twoFactorAuth: false,
     });
 
     const handleSaveProfile = (e) => {
@@ -23,12 +23,12 @@ const SettingsSecurityAdmin = () => {
             >
                 <div className="flex items-center gap-3 pb-4 border-b border-gray-100">
                     <div className="w-11 h-11 rounded-2xl bg-[#146C43] text-white flex items-center justify-center font-extrabold">
-                        HT
+                        {(adminProfile.fullName || 'AD').slice(0, 2).toUpperCase()}
                     </div>
                     <div>
                         <div className="flex items-center gap-2">
                             <h3 className="text-base font-extrabold text-gray-900">
-                                {adminProfile.fullName}
+                                {adminProfile.fullName || 'Quản trị viên'}
                             </h3>
                             <span className="bg-[#E8F5E9] text-[#146C43] text-[10px] font-extrabold px-2 py-0.5 rounded-md">
                                 Root Admin

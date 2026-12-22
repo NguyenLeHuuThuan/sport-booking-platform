@@ -13,37 +13,9 @@ import {
 } from 'lucide-react';
 import ApprovalDetailDrawerAdmin from '../components/ApprovalDetailDrawerAdmin';
 
-// 1 DỮ LIỆU MẪU DUY NHẤT (Làm khuôn mẫu JSON chuẩn cho Backend trả về)
-const INITIAL_MOCK_FACILITIES = [
-    {
-        id: 1,
-        code: '#HS-2024-089',
-        name: 'Cụm Sân A-Sport Mỹ Đình',
-        sportSummary: 'Bóng đá 7 người • Pickleball',
-        ownerName: 'Lê Hoàng Nam',
-        ownerPhone: '0912 345 678',
-        districtCity: 'Nam Từ Liêm, HN',
-        fullAddress:
-            'Số 18 Lê Đức Thọ, Phường Mỹ Đình 1, Quận Nam Từ Liêm, TP. Hà Nội (Cạnh Sân Vận Động QG)',
-        submittedTime: '10:32',
-        submittedDate: '24/10',
-        submittedFullDate: '10:32 ngày 24/10/2024',
-        status: 'reviewing', // 'pending' | 'reviewing' | 'approved' | 'rejected'
-        statusLabel: 'Đang thẩm định',
-        reviewStageText: 'Chờ thẩm định kỹ thuật',
-        registeredSports: [
-            { icon: '⚽', label: 'Bóng đá 7 người (4 sân)' },
-            { icon: '🎾', label: 'Pickleball (6 sân mái che)' },
-            { icon: '🏸', label: 'Cầu lông (8 thảm)' },
-        ],
-        priceRange: '150.000đ - 650.000đ',
-        openHours: '05:30 - 23:30 hàng ngày',
-    },
-];
-
 const HomePageAdmin = () => {
-    // State lưu danh sách hồ sơ (Sau này Backend trả dữ liệu sẽ set vào đây)
-    const [facilities, setFacilities] = useState(INITIAL_MOCK_FACILITIES);
+    // State lưu danh sách hồ sơ (lấy từ API Backend)
+    const [facilities, setFacilities] = useState([]);
     // State lưu item đang được click chọn (null = ẩn Right bar)
     const [selectedFacility, setSelectedFacility] = useState(null);
 
@@ -118,7 +90,7 @@ const HomePageAdmin = () => {
                         <CheckCircle2 className="w-4 h-4 text-gray-400" />
                         <span>Đã phê duyệt</span>
                         <span className="bg-gray-100 text-gray-600 text-[10px] font-bold px-2 py-0.5 rounded-full">
-                            812
+                            {facilities.filter((f) => f.status === 'approved').length}
                         </span>
                     </button>
 
