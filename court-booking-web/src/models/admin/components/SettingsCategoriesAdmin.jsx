@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
     Trophy,
     Plus,
@@ -8,64 +8,9 @@ import {
     Clock,
 } from 'lucide-react';
 
-const INITIAL_SPORTS = [
-    {
-        id: 1,
-        icon: '🏸',
-        name: 'Cầu lông',
-        minDuration: '60 phút',
-        activeCourts: 340,
-        isActive: true,
-    },
-    {
-        id: 2,
-        icon: '⚽',
-        name: 'Bóng đá (Sân 5, 7, 11)',
-        minDuration: '90 phút',
-        activeCourts: 285,
-        isActive: true,
-    },
-    {
-        id: 3,
-        icon: '🎾',
-        name: 'Pickleball',
-        minDuration: '60 phút',
-        activeCourts: 145,
-        isActive: true,
-    },
-    {
-        id: 4,
-        icon: '🎾',
-        name: 'Tennis',
-        minDuration: '60 phút',
-        activeCourts: 70,
-        isActive: true,
-    },
-    {
-        id: 5,
-        icon: '🏀',
-        name: 'Bóng rổ',
-        minDuration: '60 phút',
-        activeCourts: 18,
-        isActive: false,
-    },
-];
-
-const INITIAL_AMENITIES = [
-    'Thảm PVC chuẩn BWF',
-    'Đèn LED chống chói',
-    'Sân trong nhà',
-    'Điều hòa / Máy lạnh',
-    'Bãi đỗ ô tô miễn phí',
-    'Phòng tắm nước nóng',
-    'Cho thuê vợt & giày',
-    'Cỏ nhân tạo chuẩn FIFA',
-    'Café & Nước giải khát',
-];
-
 const SettingsCategoriesAdmin = () => {
-    const [sports, setSports] = useState(INITIAL_SPORTS);
-    const [amenities, setAmenities] = useState(INITIAL_AMENITIES);
+    const [sports, setSports] = useState([]);
+    const [amenities, setAmenities] = useState([]);
     const [newSportName, setNewSportName] = useState('');
     const [newAmenity, setNewAmenity] = useState('');
 

@@ -14,101 +14,20 @@ import {
 } from 'lucide-react';
 import UserDetailModalAdmin from '../components/UserDetailModalAdmin';
 
-const INITIAL_USERS = [
-    {
-        id: 1,
-        uid: '#USR-9021',
-        fullName: 'Nguyễn Văn Đạt',
-        subInfo: 'Thành viên Bạc • 18 lượt đặt sân',
-        role: 'customer',
-        roleLabel: 'Khách hàng',
-        email: 'dat.nguyen92@gmail.com',
-        phone: '0983 241 892',
-        joinedDate: '14/10/2023',
-        status: 'active',
-        statusLabel: 'Đang mở',
-        avatar:
-            'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=100&q=80',
-    },
-    {
-        id: 2,
-        uid: '#OWN-104',
-        fullName: 'Lê Quang Khải',
-        verified: true,
-        subInfo: 'Chủ quản 3 cụm sân (Bình Thạnh, Q.2)',
-        role: 'owner',
-        roleLabel: 'Chủ sân',
-        email: 'khai.le@saigonsports.vn',
-        phone: '0903 888 129',
-        joinedDate: '02/03/2022',
-        status: 'active',
-        statusLabel: 'Đang mở',
-        avatar:
-            'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=100&q=80',
-    },
-    {
-        id: 3,
-        uid: '#STF-8824',
-        fullName: 'Trần Thị Bích Ngọc',
-        subInfo: 'CSKH Miền Nam • Ca Sáng',
-        role: 'staff',
-        roleLabel: 'Nhân viên',
-        email: 'ngoc.tran@sportsslot.vn',
-        phone: '0912 774 210',
-        joinedDate: '11/08/2023',
-        status: 'active',
-        statusLabel: 'Đang mở',
-        avatar:
-            'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=100&q=80',
-    },
-    {
-        id: 4,
-        uid: '#USR-4412',
-        fullName: 'Vũ Đức Minh',
-        subInfo: 'Khách hàng phổ thông',
-        penaltyReason: 'Bị khóa tạm thời: Boom sân liên tiếp 3 lần',
-        role: 'customer',
-        roleLabel: 'Khách hàng',
-        email: 'ducminh.vu95@yahoo.com',
-        phone: '0944 651 329',
-        joinedDate: '05/01/2024',
-        status: 'locked',
-        statusLabel: 'Đã khóa (Còn 5 ngày)',
-        avatar:
-            'https://images.unsplash.com/photo-1527980965255-d3b416303d12?auto=format&fit=crop&w=100&q=80',
-    },
-    {
-        id: 5,
-        uid: '#OWN-089',
-        fullName: 'Phạm Hùng Sơn',
-        subInfo: 'Chủ sân thể thao',
-        penaltyReason: 'Bị cấm vĩnh viễn: Gian lận khuyến mãi & giả mạo giấy phép',
-        role: 'owner',
-        roleLabel: 'Chủ sân',
-        email: 'sonpham.arena@gmail.com',
-        phone: '0977 120 445',
-        joinedDate: '19/09/2021',
-        status: 'banned',
-        statusLabel: 'Cấm vĩnh viễn',
-        avatar:
-            'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=100&q=80',
-    },
-];
-
-const ROLE_TABS = [
-    { key: 'all', label: 'Tất cả', count: '48.650' },
-    { key: 'customer', label: 'Khách hàng', count: '42.100' },
-    { key: 'owner', label: 'Chủ sân', count: '1.250' },
-    { key: 'staff', label: 'Nhân viên', count: '5.300' },
-];
-
 const UserManagePageAdmin = () => {
-    const [users, setUsers] = useState(INITIAL_USERS);
+    const [users, setUsers] = useState([]);
     const [activeRole, setActiveRole] = useState('all');
     const [statusFilter, setStatusFilter] = useState('all');
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedIds, setSelectedIds] = useState([]);
     const [inspectUser, setInspectUser] = useState(null);
+
+    const ROLE_TABS = [
+        { key: 'all', label: 'Tất cả', count: users.length },
+        { key: 'customer', label: 'Khách hàng', count: users.filter((u) => u.role === 'customer').length },
+        { key: 'owner', label: 'Chủ sân', count: users.filter((u) => u.role === 'owner').length },
+        { key: 'staff', label: 'Nhân viên', count: users.filter((u) => u.role === 'staff').length },
+    ];
 
     // Lọc danh sách người dùng
     const filteredUsers = users.filter((u) => {
@@ -235,7 +154,7 @@ const UserManagePageAdmin = () => {
                         Quản lý Tài khoản Toàn sàn
                     </h1>
                     <span className="bg-[#EEF3FA] text-gray-700 text-xs font-bold px-3 py-1 rounded-full">
-                        Tổng 48.650 tài khoản
+                        Tổng {users.length} tài khoản
                     </span>
                 </div>
 

@@ -1,71 +1,104 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import DashboardStatsCardsAdmin from '../components/DashboardStatsCardsAdmin';
 import DashboardChartAdmin from '../components/DashboardChartAdmin';
 import DashboardUrgentTasksAdmin from '../components/DashboardUrgentTasksAdmin';
+import { getAdminDashboardData } from '../services/adminDashboardService';
 
-// Dữ liệu mẫu chuẩn để sau này Backend API trả về
-const MOCK_DASHBOARD_DATA = {
+const PERIOD_MAP = {
+    'Ngày': 'day',
+    'Tuần': 'week',
+    'Tháng': 'month',
+    'Năm': 'year',
+};
+
+const EMPTY_DASHBOARD_DATA = {
     stats: {
-        totalAccounts: '48.650',
-        accountGrowth: '+14.2%',
-        playersCount: '42.100',
-        ownersCount: '1.250',
-        staffCount: '5.300',
-        totalFacilities: '840',
-        activeFacilities: '812 sân',
-        activePercentage: '96.6%',
+        totalAccounts: '0',
+        accountGrowth: '0%',
+        playersCount: '0',
+        ownersCount: '0',
+        staffCount: '0',
+        totalFacilities: '0',
+        activeFacilities: '0 sân',
+        activePercentage: '0%',
     },
-    urgentFacilities: [
-        {
-            id: 1,
-            icon: '⚽',
-            name: 'Sân A-Sport Cầu Giấy',
-            locationInfo: 'Cầu Giấy, Hà Nội • 6 sân bóng đá',
-        },
-        {
-            id: 2,
-            icon: '🎾',
-            name: 'Cụm sân Pickleball EcoPark',
-            locationInfo: 'Văn Giang, Hưng Yên • 8 sân mái che',
-        },
-        {
-            id: 3,
-            icon: '⚽',
-            name: 'Sân bóng đá mini Tuổi Trẻ',
-            locationInfo: 'Q. Phú Nhuận, TP.HCM • 4 sân cỏ nhân tạo',
-        },
-        {
-            id: 4,
-            icon: '🏸',
-            name: 'CLB Cầu Lông Đống Đa',
-            locationInfo: 'Đống Đa, Hà Nội • Thảm Yonex chuẩn',
-        },
-        {
-            id: 5,
-            icon: '🎾',
-            name: 'Sân Tennis Thăng Long',
-            locationInfo: 'Q. Tân Bình, TP.HCM • 3 sân tiêu chuẩn ITF',
-        },
-    ],
-    violationCount: 9,
+    trafficChart: [],
+    peakHour: {
+        timeRange: '17:30 - 21:00',
+        percentage: 0,
+    },
+    urgentFacilities: [],
+    pendingFacilitiesTotal: 0,
+    violationCount: 0,
+};
+
+const formatNumber = (num) => {
+    return new Intl.NumberFormat('vi-VN').format(num ?? 0);
 };
 
 const DashboardPageAdmin = () => {
-    const [dashboardData] = useState(MOCK_DASHBOARD_DATA);
+    const [dashboardData, setDashboardData] = useState(EMPTY_DASHBOARD_DATA);
+    const [selectedPeriod, setSelectedPeriod] = useState('Tháng');
+    const [loading, setLoading] = useState(true);
+    const currentYear = new Date().getFullYear();
+
+    const fetchDashboard = useCallback(async (periodLabel) => {
+        try {
+            setLoading(true);
+            const periodParam = PERIOD_MAP[periodLabel] || 'month';
+            const data = await getAdminDashboardData(periodParam, currentYear);
+
+            const acc = data.accountStats || {};
+            const fac = data.facilityStats || {};
+            const growth = acc.growthPercent ?? 0;
+
+            setDashboardData({
+                stats: {
+                    totalAccounts: formatNumber(acc.totalAccounts),
+                    accountGrowth: `${growth >= 0 ? '+' : ''}${growth}%`,
+                    playersCount: formatNumber(acc.customerCount),
+                    ownersCount: formatNumber(acc.ownerCount),
+                    staffCount: formatNumber(acc.staffCount),
+                    totalFacilities: formatNumber(fac.totalFacilities),
+                    activeFacilities: `${formatNumber(fac.activeFacilities)} sân`,
+                    activePercentage: `${fac.activePercent ?? 0}%`,
+                },
+                trafficChart: data.trafficChart || [],
+                peakHour: data.peakHour || { timeRange: '17:30 - 21:00', percentage: 0 },
+                urgentFacilities: (data.pendingFacilities || []).map((item) => ({
+                    id: item.maCoSo,
+                    name: item.tenCoSo,
+                    locationInfo: `${item.diaChiRutGon} • ${item.soLuongSan} sân`,
+                    icon: '🏟️',
+                })),
+                pendingFacilitiesTotal: data.pendingFacilitiesTotal ?? 0,
+                violationCount: data.pendingReportsTotal ?? 0,
+            });
+        } catch (error) {
+            console.error('Lỗi tải dữ liệu Dashboard Admin:', error);
+        } finally {
+            setLoading(false);
+        }
+    }, [currentYear]);
 
     useEffect(() => {
-        // TODO: Gọi API thống kê từ Backend tại đây:
-        // adminDashboardService.getOverview().then(res => setDashboardData(res.data));
-    }, []);
+        fetchDashboard(selectedPeriod);
+    }, [selectedPeriod, fetchDashboard]);
 
     return (
         <div className="max-w-[1440px] mx-auto">
-            <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
+            <div className={`grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch transition-opacity ${loading ? 'opacity-70' : 'opacity-100'}`}>
                 {/* Cột trái (8/12): 2 thẻ KPI trên + Biểu đồ lưu lượng bên dưới */}
                 <div className="xl:col-span-8 flex flex-col">
                     <DashboardStatsCardsAdmin stats={dashboardData.stats} />
                     <div className="flex-1">
-                        <DashboardChartAdmin />
+                        <DashboardChartAdmin
+                            selectedPeriod={selectedPeriod}
+                            onPeriodChange={setSelectedPeriod}
+                            chartData={dashboardData.trafficChart}
+                            peakHour={dashboardData.peakHour}
+                            year={currentYear}
+                        />
                     </div>
                 </div>
 
@@ -73,6 +106,7 @@ const DashboardPageAdmin = () => {
                 <div className="xl:col-span-4">
                     <DashboardUrgentTasksAdmin
                         pendingFacilities={dashboardData.urgentFacilities}
+                        pendingTotal={dashboardData.pendingFacilitiesTotal}
                         violationCount={dashboardData.violationCount}
                     />
                 </div>

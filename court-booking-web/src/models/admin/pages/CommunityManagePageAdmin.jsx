@@ -8,52 +8,6 @@ import {
 } from 'lucide-react';
 import CommunityReportCardAdmin from '../components/CommunityReportCardAdmin';
 
-const MOCK_REPORTS = [
-    {
-        id: 1,
-        severity: 'high',
-        severityLabel: 'Cảnh báo cao',
-        timeAgo: '12 phút trước',
-        topicTag: 'Pickleball Sài Gòn Kèo Ghép',
-        reporterInitials: 'NT',
-        reporterName: 'Nguyễn Tuấn',
-        reporterTrust: 'Uy tín: 99/100',
-        accusedName: 'Trần Minh "Kèo Pickle"',
-        accusedId: '#USR-10492',
-        postCode: 'Bài viết #PST-8841',
-        reasonCategory: 'Lừa đảo cọc ảo',
-        quotedContent:
-            'Anh em nào thiếu 2 slot Pickleball sân Sala tối nay 20h inbox cọc 150k vào STK 091244xxx Techcombank giữ chỗ gấp nhé. Vào sân test bóng trả tiền còn lại...',
-        reporterNote:
-            'Chuyển khoản xong đối tượng hủy kết bạn Zalo, đến cụm sân Sala không có slot nào được giữ tên này.',
-        evidences: [
-            'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=500&q=80',
-            'https://images.unsplash.com/photo-1595435934249-5df7ed86e1c0?auto=format&fit=crop&w=500&q=80',
-        ],
-    },
-    {
-        id: 2,
-        severity: 'medium',
-        severityLabel: 'Mức trung bình',
-        timeAgo: '35 phút trước',
-        topicTag: 'Bình luận Review Sân',
-        reporterInitials: 'HL',
-        reporterName: 'Huỳnh Long (Chủ sân)',
-        reporterTrust: 'Đã xác minh',
-        accusedName: 'Hải Đăng Smash',
-        accusedId: '#USR-39211',
-        postCode: 'Bình luận #PST-9912',
-        reasonCategory: 'Ngôn từ xúc phạm',
-        quotedContent:
-            'Lũ chủ sân hám tiền, sân thì trơn như bôi mỡ còn bày đặt thu phụ phí đèn. Anh em né gấp cái chuồng gà này ra nhé!',
-        reporterNote:
-            'Tài khoản này chưa từng đặt sân tại CLB Cầu Lông Long Viên nhưng liên tục vào các bài đăng để bình luận công kích, bôi nhọ uy tín.',
-        evidences: [],
-        historyLogTitle: 'Đã có 2 lần bị nhắc nhở',
-        historyLogSub: 'Nhật ký đoạn chat & bình luận vi phạm trước đó',
-    },
-];
-
 const REASON_FILTERS = [
     'Tất cả lý do',
     'Lừa đảo cọc ảo',
@@ -64,7 +18,7 @@ const REASON_FILTERS = [
 const CommunityManagePageAdmin = () => {
     const [activeMainTab, setActiveMainTab] = useState('reports'); // 'reports' | 'posts'
     const [selectedReason, setSelectedReason] = useState('Tất cả lý do');
-    const [reports, setReports] = useState(MOCK_REPORTS);
+    const [reports, setReports] = useState([]);
 
     // Lọc theo lý do
     const filteredReports =

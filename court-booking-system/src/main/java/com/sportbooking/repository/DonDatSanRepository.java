@@ -19,4 +19,24 @@ public interface DonDatSanRepository extends JpaRepository<DonDatSan, String> {
 
     @Query("SELECT d FROM DonDatSan d WHERE d.sanTheThao.maSan = :maSan AND d.ngayDat = :ngayDat AND d.trangThaiDon <> 'Đã hủy'")
     List<DonDatSan> findActiveBySanAndDate(@Param("maSan") String maSan, @Param("ngayDat") LocalDate ngayDat);
+
+    // Thống kê lượt đặt sân theo tháng (không tính đơn đã hủy)
+    @Query(value = """
+        SELECT MONTH(NgayDat) AS thang, COUNT(*) AS soLuong
+        FROM DonDatSan
+        WHERE YEAR(NgayDat) = :year AND TrangThaiDon <> N'Đã hủy'
+        GROUP BY MONTH(NgayDat)
+        ORDER BY MONTH(NgayDat)
+    """, nativeQuery = true)
+    List<Object[]> countBookingsByMonth(@Param("year") int year);
+
+    // Tính tỷ lệ % đơn đặt rơi vào khung giờ vàng 17:30 - 21:00
+    @Query(value = """
+        SELECT 
+            COUNT(*) AS tongDon,
+            SUM(CASE WHEN GioBatDau >= '17:30:00' AND GioBatDau < '21:00:00' THEN 1 ELSE 0 END) AS donGioVang
+        FROM DonDatSan
+        WHERE TrangThaiDon <> N'Đã hủy'
+    """, nativeQuery = true)
+    List<Object[]> getPeakHourStats();
 }

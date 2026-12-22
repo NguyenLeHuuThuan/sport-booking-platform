@@ -1,5 +1,5 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
-import CustomerLayout from '../../../layouts/CustomerLayout/customer';
+import CustomerLayout from '../../../layouts/CustomerLayout/CustomerLayout';
 import HomePage from '../pages/HomePageCustomer';
 import BookingHistoryCustomer from '../pages/BookingHistoryCustomer';
 import BookingCourtPageCustomer from '../pages/BookingCourtPageCustomer';
