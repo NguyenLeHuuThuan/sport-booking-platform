@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
     ClipboardCheck,
     CheckCircle2,
     XCircle,
+    PauseCircle,
     Search,
     MapPin,
     Trophy,
@@ -10,105 +11,308 @@ import {
     ArrowUpDown,
     ChevronLeft,
     ChevronRight,
+    Loader2,
 } from 'lucide-react';
 import ApprovalDetailDrawerAdmin from '../components/ApprovalDetailDrawerAdmin';
+import {
+    getFacilitySummary,
+    getFacilities,
+    approveFacility,
+    rejectFacility,
+    suspendFacility,
+} from '../services/adminFacilityService';
+
+const PAGE_SIZE = 8;
+
+const getCurrentAdminId = () => {
+    try {
+        const user = JSON.parse(localStorage.getItem('user') || 'null');
+        return user?.maTaiKhoan || 'ADMIN-001';
+    } catch {
+        return 'ADMIN-001';
+    }
+};
+
+const STATUS_BADGE_MAP = {
+    pending: 'bg-amber-50 text-amber-700',
+    approved: 'bg-[#E8F5E9] text-[#146C43]',
+    rejected: 'bg-red-50 text-red-600',
+    suspended: 'bg-gray-100 text-gray-600',
+};
+
+const STATUS_DOT_MAP = {
+    pending: 'bg-amber-500',
+    approved: 'bg-[#146C43]',
+    rejected: 'bg-red-500',
+    suspended: 'bg-gray-400',
+};
 
 const HomePageAdmin = () => {
-    // State lưu danh sách hồ sơ (lấy từ API Backend)
     const [facilities, setFacilities] = useState([]);
-    // State lưu item đang được click chọn (null = ẩn Right bar)
+    const [summary, setSummary] = useState({
+        pendingCount: 0,
+        approvedCount: 0,
+        rejectedCount: 0,
+        suspendedCount: 0,
+        totalCount: 0,
+    });
     const [selectedFacility, setSelectedFacility] = useState(null);
 
-    // State bộ lọc
     const [activeTab, setActiveTab] = useState('pending');
-    const [selectedCity, setSelectedCity] = useState('Hà Nội');
+    const [selectedCity, setSelectedCity] = useState('ALL');
     const [selectedSport, setSelectedSport] = useState('Tất cả Bộ môn');
+    const [searchKeyword, setSearchKeyword] = useState('');
+    const [showSearchInput, setShowSearchInput] = useState(false);
+    const [sortDesc, setSortDesc] = useState(true);
+    const [currentPage, setCurrentPage] = useState(1);
 
-    // Nền móng gọi API từ Backend
+    const [loading, setLoading] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
+    const [feedback, setFeedback] = useState(null); // { type: 'success' | 'error', text: string }
+
+    const adminId = getCurrentAdminId();
+
+    const fetchSummary = useCallback(async () => {
+        try {
+            const data = await getFacilitySummary();
+            setSummary({
+                pendingCount: data.pendingCount ?? 0,
+                approvedCount: data.approvedCount ?? 0,
+                rejectedCount: data.rejectedCount ?? 0,
+                suspendedCount: data.suspendedCount ?? 0,
+                totalCount: data.totalCount ?? 0,
+            });
+        } catch (err) {
+            console.error(err);
+        }
+    }, []);
+
+    const fetchFacilities = useCallback(async () => {
+        setLoading(true);
+        try {
+            const data = await getFacilities({
+                status: activeTab,
+                city: selectedCity,
+                sport: selectedSport,
+                keyword: searchKeyword,
+            });
+            const list = Array.isArray(data) ? data : [];
+            setFacilities(list);
+            setCurrentPage(1);
+            setSelectedFacility((prev) =>
+                prev ? list.find((item) => item.id === prev.id) || null : null
+            );
+        } catch (err) {
+            console.error(err);
+            setFacilities([]);
+            setFeedback({
+                type: 'error',
+                text: err.message || 'Không tải được danh sách cơ sở sân.',
+            });
+        } finally {
+            setLoading(false);
+        }
+    }, [activeTab, selectedCity, selectedSport, searchKeyword]);
+
     useEffect(() => {
-        // TODO: Khi nối Backend Java/Spring Boot, gọi API tại đây:
-        // const fetchPendingFacilities = async () => {
-        //   const res = await adminFacilityService.getFacilities({ status: activeTab, city: selectedCity });
-        //   setFacilities(res.data);
-        // };
-        // fetchPendingFacilities();
-    }, [activeTab, selectedCity, selectedSport]);
+        fetchSummary();
+    }, [fetchSummary]);
 
-    // Xử lý phê duyệt hồ sơ
-    const handleApprove = (facility) => {
-        setFacilities((prev) =>
-            prev.map((item) =>
-                item.id === facility.id
-                    ? { ...item, status: 'approved', statusLabel: 'Đã phê duyệt' }
-                    : item
-            )
-        );
-        setSelectedFacility(null);
-        alert(`Đã phê duyệt & phát hành sân: ${facility.name}`);
+    useEffect(() => {
+        fetchFacilities();
+    }, [fetchFacilities]);
+
+    const handleApprove = async (facility) => {
+        setSubmitting(true);
+        try {
+            await approveFacility(facility.id, adminId);
+            setFeedback({
+                type: 'success',
+                text: `Đã phê duyệt & phát hành cơ sở: ${facility.name}`,
+            });
+            setSelectedFacility(null);
+            await Promise.all([fetchSummary(), fetchFacilities()]);
+        } catch (err) {
+            setFeedback({
+                type: 'error',
+                text: err.message || 'Phê duyệt thất bại.',
+            });
+        } finally {
+            setSubmitting(false);
+        }
     };
 
-    // Xử lý từ chối hồ sơ
-    const handleReject = (facility) => {
-        setFacilities((prev) =>
-            prev.map((item) =>
-                item.id === facility.id
-                    ? { ...item, status: 'rejected', statusLabel: 'Bổ sung giấy tờ' }
-                    : item
-            )
-        );
-        setSelectedFacility(null);
-        alert(`Đã gửi yêu cầu chỉnh sửa cho hồ sơ: ${facility.code}`);
+    const handleReject = async (facility, reason) => {
+        setSubmitting(true);
+        try {
+            await rejectFacility(facility.id, adminId, reason);
+            setFeedback({
+                type: 'success',
+                text: `Đã từ chối & gửi yêu cầu bổ sung cho hồ sơ: ${facility.code}`,
+            });
+            setSelectedFacility(null);
+            await Promise.all([fetchSummary(), fetchFacilities()]);
+        } catch (err) {
+            setFeedback({
+                type: 'error',
+                text: err.message || 'Từ chối hồ sơ thất bại.',
+            });
+        } finally {
+            setSubmitting(false);
+        }
     };
+
+    const handleSuspend = async (facility, reason) => {
+        setSubmitting(true);
+        try {
+            await suspendFacility(facility.id, adminId, reason);
+            setFeedback({
+                type: 'success',
+                text: `Đã tạm ngưng hoạt động cơ sở: ${facility.name}`,
+            });
+            setSelectedFacility(null);
+            await Promise.all([fetchSummary(), fetchFacilities()]);
+        } catch (err) {
+            setFeedback({
+                type: 'error',
+                text: err.message || 'Tạm ngưng cơ sở thất bại.',
+            });
+        } finally {
+            setSubmitting(false);
+        }
+    };
+
+    const sortedFacilities = sortDesc ? facilities : [...facilities].reverse();
+    const totalPages = Math.max(1, Math.ceil(sortedFacilities.length / PAGE_SIZE));
+    const safePage = Math.min(currentPage, totalPages);
+    const pagedFacilities = sortedFacilities.slice(
+        (safePage - 1) * PAGE_SIZE,
+        safePage * PAGE_SIZE
+    );
+    const startIdx = sortedFacilities.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1;
+    const endIdx = Math.min(safePage * PAGE_SIZE, sortedFacilities.length);
 
     return (
         <div className="max-w-[1440px] mx-auto">
+            {/* Thông báo kết quả thao tác */}
+            {feedback && (
+                <div
+                    className={`mb-4 px-4 py-3 rounded-2xl border text-xs font-semibold flex items-center justify-between ${
+                        feedback.type === 'success'
+                            ? 'bg-[#E8F5E9] border-[#146C43]/20 text-[#146C43]'
+                            : 'bg-red-50 border-red-200 text-red-700'
+                    }`}
+                >
+                    <span>{feedback.text}</span>
+                    <button
+                        type="button"
+                        onClick={() => setFeedback(null)}
+                        className="font-bold hover:underline ml-4"
+                    >
+                        Đóng
+                    </button>
+                </div>
+            )}
+
             {/* 1. Thanh Tabs Trạng thái & Bộ lọc Khu vực / Bộ môn */}
             <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
                 {/* Nhóm Tabs bên trái */}
                 <div className="bg-white p-1.5 rounded-2xl border border-gray-200/70 inline-flex flex-wrap items-center gap-1 shadow-2xs">
                     <button
-                        onClick={() => setActiveTab('pending')}
-                        className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${activeTab === 'pending'
+                        onClick={() => {
+                            setActiveTab('pending');
+                            setSelectedFacility(null);
+                        }}
+                        className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${
+                            activeTab === 'pending'
                                 ? 'bg-[#E8F5E9] text-[#146C43] border border-[#146C43]/30'
                                 : 'text-gray-600 hover:bg-gray-50'
-                            }`}
+                        }`}
                     >
                         <ClipboardCheck className="w-4 h-4" />
                         <span>Chờ phê duyệt</span>
                         <span className="bg-[#146C43] text-white text-[10px] px-2 py-0.5 rounded-full">
-                            {facilities.length}
+                            {summary.pendingCount}
                         </span>
                     </button>
 
                     <button
-                        onClick={() => setActiveTab('approved')}
-                        className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition ${activeTab === 'approved'
-                                ? 'bg-[#E8F5E9] text-[#146C43]'
+                        onClick={() => {
+                            setActiveTab('approved');
+                            setSelectedFacility(null);
+                        }}
+                        className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition ${
+                            activeTab === 'approved'
+                                ? 'bg-[#E8F5E9] text-[#146C43] border border-[#146C43]/30 font-bold'
                                 : 'text-gray-600 hover:bg-gray-50'
-                            }`}
+                        }`}
                     >
-                        <CheckCircle2 className="w-4 h-4 text-gray-400" />
+                        <CheckCircle2 className="w-4 h-4" />
                         <span>Đã phê duyệt</span>
                         <span className="bg-gray-100 text-gray-600 text-[10px] font-bold px-2 py-0.5 rounded-full">
-                            {facilities.filter((f) => f.status === 'approved').length}
+                            {summary.approvedCount}
                         </span>
                     </button>
 
                     <button
-                        onClick={() => setActiveTab('rejected')}
-                        className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition ${activeTab === 'rejected'
-                                ? 'bg-red-50 text-red-600'
+                        onClick={() => {
+                            setActiveTab('rejected');
+                            setSelectedFacility(null);
+                        }}
+                        className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition ${
+                            activeTab === 'rejected'
+                                ? 'bg-red-50 text-red-600 border border-red-200 font-bold'
                                 : 'text-gray-600 hover:bg-gray-50'
-                            }`}
+                        }`}
                     >
-                        <XCircle className="w-4 h-4 text-gray-400" />
+                        <XCircle className="w-4 h-4" />
                         <span>Đã từ chối</span>
+                        <span className="bg-gray-100 text-gray-600 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                            {summary.rejectedCount}
+                        </span>
+                    </button>
+
+                    <button
+                        onClick={() => {
+                            setActiveTab('suspended');
+                            setSelectedFacility(null);
+                        }}
+                        className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition ${
+                            activeTab === 'suspended'
+                                ? 'bg-gray-100 text-gray-800 border border-gray-300 font-bold'
+                                : 'text-gray-600 hover:bg-gray-50'
+                        }`}
+                    >
+                        <PauseCircle className="w-4 h-4" />
+                        <span>Tạm ngưng</span>
+                        <span className="bg-gray-100 text-gray-600 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                            {summary.suspendedCount}
+                        </span>
                     </button>
                 </div>
 
                 {/* Nhóm Dropdown lọc bên phải */}
                 <div className="flex flex-wrap items-center gap-2.5">
-                    <button className="p-2.5 bg-white border border-gray-200/80 rounded-xl text-gray-600 hover:bg-gray-50 transition">
+                    {showSearchInput && (
+                        <input
+                            type="text"
+                            value={searchKeyword}
+                            onChange={(e) => setSearchKeyword(e.target.value)}
+                            placeholder="Tìm mã sân, tên sân, chủ sân..."
+                            className="bg-white border border-gray-200/80 rounded-xl px-3.5 py-2 text-xs text-gray-700 focus:outline-none focus:border-[#146C43] w-56"
+                        />
+                    )}
+
+                    <button
+                        type="button"
+                        onClick={() => setShowSearchInput((v) => !v)}
+                        title="Tìm kiếm hồ sơ"
+                        className={`p-2.5 border rounded-xl transition ${
+                            showSearchInput || searchKeyword
+                                ? 'bg-[#E8F5E9] border-[#146C43]/30 text-[#146C43]'
+                                : 'bg-white border-gray-200/80 text-gray-600 hover:bg-gray-50'
+                        }`}
+                    >
                         <Search className="w-4 h-4" />
                     </button>
 
@@ -119,6 +323,7 @@ const HomePageAdmin = () => {
                             onChange={(e) => setSelectedCity(e.target.value)}
                             className="bg-white border border-gray-200/80 rounded-xl pl-9 pr-8 py-2.5 text-xs font-semibold text-gray-700 focus:outline-none focus:border-[#146C43] cursor-pointer"
                         >
+                            <option value="ALL">Tất cả khu vực</option>
                             <option value="Hà Nội">Hà Nội</option>
                             <option value="Đà Nẵng">Đà Nẵng</option>
                             <option value="TP.HCM">TP.HCM</option>
@@ -136,15 +341,20 @@ const HomePageAdmin = () => {
                             <option value="Cầu lông">Cầu lông</option>
                             <option value="Bóng đá">Bóng đá</option>
                             <option value="Pickleball">Pickleball</option>
+                            <option value="Tennis">Tennis</option>
                         </select>
                     </div>
 
                     <button
-                        onClick={() => setSelectedFacility(null)}
+                        type="button"
+                        onClick={() => {
+                            fetchSummary();
+                            fetchFacilities();
+                        }}
                         title="Làm mới danh sách"
                         className="p-2.5 bg-white border border-gray-200/80 rounded-xl text-gray-600 hover:bg-gray-50 transition"
                     >
-                        <RotateCw className="w-4 h-4" />
+                        <RotateCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
                     </button>
                 </div>
             </div>
@@ -153,22 +363,29 @@ const HomePageAdmin = () => {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                 {/* Cột Bảng Danh Sách */}
                 <div
-                    className={`bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden transition-all duration-300 ${selectedFacility ? 'lg:col-span-7' : 'lg:col-span-12'
-                        }`}
+                    className={`bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden transition-all duration-300 ${
+                        selectedFacility ? 'lg:col-span-7' : 'lg:col-span-12'
+                    }`}
                 >
                     {/* Header Bảng */}
                     <div className="px-6 py-5 flex flex-wrap items-center justify-between gap-2 border-b border-gray-100">
                         <div className="flex items-center gap-3">
                             <h2 className="text-lg font-extrabold text-gray-900">
-                                Danh sách hồ sơ mới
+                                Danh sách hồ sơ cơ sở sân
                             </h2>
                             <span className="bg-[#E8F5E9] text-[#146C43] text-xs font-bold px-2.5 py-0.5 rounded-full">
-                                {facilities.length} cần xem
+                                {sortedFacilities.length} hồ sơ
                             </span>
                         </div>
 
-                        <button className="text-xs font-semibold text-gray-500 hover:text-gray-800 flex items-center gap-1.5">
-                            <span>Sắp xếp: Mới nhất trước</span>
+                        <button
+                            type="button"
+                            onClick={() => setSortDesc((v) => !v)}
+                            className="text-xs font-semibold text-gray-500 hover:text-gray-800 flex items-center gap-1.5"
+                        >
+                            <span>
+                                Sắp xếp: {sortDesc ? 'Mới nhất trước' : 'Cũ nhất trước'}
+                            </span>
                             <ArrowUpDown className="w-3.5 h-3.5" />
                         </button>
                     </div>
@@ -182,77 +399,103 @@ const HomePageAdmin = () => {
                                     <th className="py-3.5 px-4">Cơ sở sân</th>
                                     <th className="py-3.5 px-4">Chủ sở hữu</th>
                                     <th className="py-3.5 px-4">Khu vực</th>
-                                    <th className="py-3.5 px-4">Ngày gửi</th>
+                                    <th className="py-3.5 px-4">Giờ mở cửa</th>
                                     <th className="py-3.5 px-5">Trạng thái</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-100 text-xs">
-                                {facilities.map((item) => {
-                                    const isSelected = selectedFacility?.id === item.id;
-                                    return (
-                                        <tr
-                                            key={item.id}
-                                            onClick={() => setSelectedFacility(item)}
-                                            className={`cursor-pointer transition-colors ${isSelected
-                                                    ? 'bg-[#F0F9F4]'
-                                                    : 'hover:bg-gray-50/90'
+                                {loading && pagedFacilities.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={6} className="py-12 text-center text-gray-400">
+                                            <div className="flex flex-col items-center gap-2">
+                                                <Loader2 className="w-5 h-5 animate-spin text-[#146C43]" />
+                                                <span>Đang tải danh sách cơ sở sân...</span>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ) : pagedFacilities.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={6} className="py-12 text-center text-gray-400">
+                                            Không có hồ sơ nào phù hợp với bộ lọc hiện tại.
+                                        </td>
+                                    </tr>
+                                ) : (
+                                    pagedFacilities.map((item) => {
+                                        const isSelected = selectedFacility?.id === item.id;
+                                        const badgeCls =
+                                            STATUS_BADGE_MAP[item.status] ||
+                                            'bg-gray-100 text-gray-600';
+                                        const dotCls =
+                                            STATUS_DOT_MAP[item.status] || 'bg-gray-400';
+
+                                        return (
+                                            <tr
+                                                key={item.id}
+                                                onClick={() => setSelectedFacility(item)}
+                                                className={`cursor-pointer transition-colors ${
+                                                    isSelected
+                                                        ? 'bg-[#F0F9F4]'
+                                                        : 'hover:bg-gray-50/90'
                                                 }`}
-                                        >
-                                            {/* Mã HS */}
-                                            <td className="py-5 px-5 font-extrabold align-top">
-                                                <span
-                                                    className={
-                                                        isSelected ? 'text-[#146C43]' : 'text-gray-600'
-                                                    }
-                                                >
-                                                    {item.code}
-                                                </span>
-                                            </td>
+                                            >
+                                                <td className="py-5 px-5 font-extrabold align-top">
+                                                    <span
+                                                        className={
+                                                            isSelected
+                                                                ? 'text-[#146C43]'
+                                                                : 'text-gray-600'
+                                                        }
+                                                    >
+                                                        {item.code}
+                                                    </span>
+                                                </td>
 
-                                            {/* Cơ sở sân */}
-                                            <td className="py-5 px-4 align-top">
-                                                <p className="text-sm font-bold text-gray-900 leading-snug">
-                                                    {item.name}
-                                                </p>
-                                                <p className="text-[11px] font-semibold text-[#146C43] mt-1">
-                                                    ⚽ {item.sportSummary}
-                                                </p>
-                                            </td>
+                                                <td className="py-5 px-4 align-top">
+                                                    <p className="text-sm font-bold text-gray-900 leading-snug">
+                                                        {item.name}
+                                                    </p>
+                                                    <p className="text-[11px] font-semibold text-[#146C43] mt-1">
+                                                        {item.sportSummary}
+                                                    </p>
+                                                </td>
 
-                                            {/* Chủ sở hữu */}
-                                            <td className="py-5 px-4 align-top">
-                                                <p className="font-bold text-gray-800">
-                                                    {item.ownerName}
-                                                </p>
-                                                <p className="text-[11px] text-gray-400 mt-0.5">
-                                                    {item.ownerPhone}
-                                                </p>
-                                            </td>
+                                                <td className="py-5 px-4 align-top">
+                                                    <p className="font-bold text-gray-800">
+                                                        {item.ownerName}
+                                                    </p>
+                                                    <p className="text-[11px] text-gray-400 mt-0.5">
+                                                        {item.ownerPhone}
+                                                    </p>
+                                                </td>
 
-                                            {/* Khu vực */}
-                                            <td className="py-5 px-4 align-top text-gray-600 font-medium">
-                                                <div className="flex items-start gap-1">
-                                                    <MapPin className="w-3.5 h-3.5 text-gray-400 shrink-0 mt-0.5" />
-                                                    <span>{item.districtCity}</span>
-                                                </div>
-                                            </td>
+                                                <td className="py-5 px-4 align-top text-gray-600 font-medium">
+                                                    <div className="flex items-start gap-1">
+                                                        <MapPin className="w-3.5 h-3.5 text-gray-400 shrink-0 mt-0.5" />
+                                                        <span>{item.districtCity}</span>
+                                                    </div>
+                                                </td>
 
-                                            {/* Ngày gửi */}
-                                            <td className="py-5 px-4 align-top text-gray-600 font-medium">
-                                                <p>{item.submittedTime}</p>
-                                                <p className="text-gray-400">{item.submittedDate}</p>
-                                            </td>
+                                                <td className="py-5 px-4 align-top text-gray-600 font-medium">
+                                                    <p>{item.openHours}</p>
+                                                    <p className="text-gray-400 text-[11px]">
+                                                        {item.courtCount} sân con
+                                                    </p>
+                                                </td>
 
-                                            {/* Trạng thái */}
-                                            <td className="py-5 px-5 align-top">
-                                                <span className="inline-flex items-center gap-1.5 bg-[#E8F5E9] text-[#146C43] text-[11px] font-bold px-3 py-1 rounded-full whitespace-nowrap">
-                                                    <span className="w-1.5 h-1.5 rounded-full bg-[#146C43]"></span>
-                                                    {item.statusLabel}
-                                                </span>
-                                            </td>
-                                        </tr>
-                                    );
-                                })}
+                                                <td className="py-5 px-5 align-top">
+                                                    <span
+                                                        className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1 rounded-full whitespace-nowrap ${badgeCls}`}
+                                                    >
+                                                        <span
+                                                            className={`w-1.5 h-1.5 rounded-full ${dotCls}`}
+                                                        ></span>
+                                                        {item.statusLabel}
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })
+                                )}
                             </tbody>
                         </table>
                     </div>
@@ -260,19 +503,40 @@ const HomePageAdmin = () => {
                     {/* Footer Phân trang */}
                     <div className="px-6 py-4 border-t border-gray-100 flex flex-wrap items-center justify-between gap-3 text-xs text-gray-500">
                         <p>
-                            Hiển thị <strong className="text-gray-800">1 - {facilities.length}</strong>{' '}
-                            trên tổng số <strong className="text-gray-800">{facilities.length}</strong>{' '}
-                            hồ sơ đang chờ
+                            Hiển thị{' '}
+                            <strong className="text-gray-800">
+                                {startIdx} - {endIdx}
+                            </strong>{' '}
+                            trên tổng số{' '}
+                            <strong className="text-gray-800">
+                                {sortedFacilities.length}
+                            </strong>{' '}
+                            hồ sơ
                         </p>
 
                         <div className="flex items-center gap-1.5">
-                            <button className="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center text-gray-400 hover:bg-gray-50">
+                            <button
+                                type="button"
+                                disabled={safePage <= 1}
+                                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                                className="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-gray-50 disabled:opacity-40"
+                            >
                                 <ChevronLeft className="w-4 h-4" />
                             </button>
-                            <button className="w-8 h-8 rounded-lg bg-[#146C43] text-white font-bold">
-                                1
+                            <button
+                                type="button"
+                                className="w-8 h-8 rounded-lg bg-[#146C43] text-white font-bold"
+                            >
+                                {safePage}
                             </button>
-                            <button className="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center text-gray-600 hover:bg-gray-50">
+                            <button
+                                type="button"
+                                disabled={safePage >= totalPages}
+                                onClick={() =>
+                                    setCurrentPage((p) => Math.min(totalPages, p + 1))
+                                }
+                                className="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center text-gray-600 hover:bg-gray-50 disabled:opacity-40"
+                            >
                                 <ChevronRight className="w-4 h-4" />
                             </button>
                         </div>
@@ -284,9 +548,11 @@ const HomePageAdmin = () => {
                     <div className="lg:col-span-5">
                         <ApprovalDetailDrawerAdmin
                             facility={selectedFacility}
+                            submitting={submitting}
                             onClose={() => setSelectedFacility(null)}
                             onApprove={handleApprove}
                             onReject={handleReject}
+                            onSuspend={handleSuspend}
                         />
                     </div>
                 )}
