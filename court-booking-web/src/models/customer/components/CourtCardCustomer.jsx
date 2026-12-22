@@ -33,10 +33,10 @@ const CourtCard = ({ court }) => {
     }
 
     // Xử lý tiện ích (amenities)
-    let amenitiesList = ['Tiêu chuẩn thi đấu', 'Hệ thống đèn LED'];
+    let amenitiesList = ['Đang cập nhật'];
     if (Array.isArray(court.amenities) && court.amenities.length > 0) {
         amenitiesList = court.amenities;
-    } else if (court.moTa) {
+    } else if (court.moTa && court.moTa.trim() !== '') {
         amenitiesList = [court.moTa];
     }
 
