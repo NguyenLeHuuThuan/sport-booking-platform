@@ -9,4 +9,7 @@ import java.util.List;
 @Repository
 public interface BaiDangCongDongRepository extends JpaRepository<BaiDangCongDong, String> {
     List<BaiDangCongDong> findAllByOrderByNgayDangDesc();
+
+    // Lọc bài đăng theo trạng thái
+    List<BaiDangCongDong> findByTrangThaiOrderByNgayDangDesc(String trangThai);
 }
