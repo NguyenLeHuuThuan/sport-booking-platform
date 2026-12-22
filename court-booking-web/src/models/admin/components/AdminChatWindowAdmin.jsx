@@ -9,6 +9,8 @@ import {
     CheckCircle2,
     ExternalLink,
     ShieldCheck,
+    Loader2,
+    X,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
@@ -18,14 +20,29 @@ const B2B_QUICK_REPLIES = [
     'Đã kích hoạt hiển thị các sân mới lên hệ thống đặt lịch!',
 ];
 
-const AdminChatWindowAdmin = ({ thread, onSendMessage }) => {
+const isImageAttachment = (value) =>
+    /\.(png|jpe?g|webp|gif)$/i.test((value || '').trim());
+
+const isPdfAttachment = (value) => /\.pdf$/i.test((value || '').trim());
+
+const isHttpUrl = (value) => /^https?:\/\//i.test((value || '').trim());
+
+const AdminChatWindowAdmin = ({
+    thread,
+    messages = [],
+    loadingMessages = false,
+    sending = false,
+    onSendMessage,
+}) => {
     const [inputText, setInputText] = useState('');
+    const [attachmentInput, setAttachmentInput] = useState('');
+    const [showAttachmentBar, setShowAttachmentBar] = useState(false);
     const messagesEndRef = useRef(null);
     const navigate = useNavigate();
 
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }, [thread?.messages]);
+    }, [messages.length, thread?.id]);
 
     if (!thread) {
         return (
@@ -37,9 +54,20 @@ const AdminChatWindowAdmin = ({ thread, onSendMessage }) => {
 
     const handleSubmit = (e) => {
         e.preventDefault();
-        if (!inputText.trim()) return;
-        onSendMessage(thread.id, inputText.trim());
+        if (sending) return;
+        const trimmedText = inputText.trim();
+        const trimmedAttachment = attachmentInput.trim();
+        if (!trimmedText && !trimmedAttachment) return;
+
+        onSendMessage(thread.id, trimmedText, trimmedAttachment || null);
         setInputText('');
+        setAttachmentInput('');
+        setShowAttachmentBar(false);
+    };
+
+    const handleQuickReply = (text) => {
+        if (sending) return;
+        onSendMessage(thread.id, text, null);
     };
 
     return (
@@ -87,132 +115,148 @@ const AdminChatWindowAdmin = ({ thread, onSendMessage }) => {
 
             {/* 2. Luồng Tin Nhắn */}
             <div className="flex-1 overflow-y-auto p-6 space-y-5">
-                {thread.messages.map((msg) => {
-                    const isAdmin = msg.sender === 'admin';
+                {loadingMessages && messages.length === 0 ? (
+                    <div className="h-full flex flex-col items-center justify-center text-gray-400 gap-2">
+                        <Loader2 className="w-6 h-6 animate-spin text-[#146C43]" />
+                        <span className="text-xs">Đang tải lịch sử trò chuyện...</span>
+                    </div>
+                ) : messages.length === 0 ? (
+                    <div className="h-full flex flex-col items-center justify-center text-center text-gray-400 px-6">
+                        <p className="text-sm font-semibold text-gray-500">
+                            Chưa có tin nhắn nào với {thread.ownerName}
+                        </p>
+                        <p className="text-xs mt-1">
+                            Hãy gửi lời chào hoặc chọn mẫu phản hồi nhanh bên dưới để bắt đầu hỗ trợ.
+                        </p>
+                    </div>
+                ) : (
+                    messages.map((msg) => {
+                        const isAdmin = msg.sender === 'admin';
+                        const attachment = msg.attachment;
 
-                    return (
-                        <div
-                            key={msg.id}
-                            className={`flex items-start gap-3 ${isAdmin ? 'justify-end' : 'justify-start'
-                                }`}
-                        >
-                            {/* Avatar bên trái (Chủ sân) */}
-                            {!isAdmin && (
-                                <div className="w-8 h-8 rounded-full bg-[#E8F5E9] text-[#146C43] font-bold text-xs flex items-center justify-center shrink-0 mt-1">
-                                    {thread.initials}
-                                </div>
-                            )}
-
-                            {/* Khối nội dung tin nhắn */}
+                        return (
                             <div
-                                className={`max-w-[82%] sm:max-w-[70%] space-y-2 ${isAdmin ? 'items-end flex flex-col' : ''
-                                    }`}
+                                key={msg.id}
+                                className={`flex items-start gap-3 ${
+                                    isAdmin ? 'justify-end' : 'justify-start'
+                                }`}
                             >
-                                {/* Dòng tên người gửi + giờ */}
+                                {/* Avatar bên trái (Chủ sân) */}
+                                {!isAdmin && (
+                                    <div className="w-8 h-8 rounded-full bg-[#E8F5E9] text-[#146C43] font-bold text-xs flex items-center justify-center shrink-0 mt-1">
+                                        {thread.initials}
+                                    </div>
+                                )}
+
+                                {/* Khối nội dung tin nhắn */}
                                 <div
-                                    className={`flex items-center gap-2 text-[11px] ${isAdmin ? 'justify-end' : ''
-                                        }`}
+                                    className={`max-w-[82%] sm:max-w-[70%] space-y-2 ${
+                                        isAdmin ? 'items-end flex flex-col' : ''
+                                    }`}
                                 >
-                                    {isAdmin ? (
-                                        <>
-                                            <span className="text-gray-400">{msg.time}</span>
-                                            <span className="font-bold text-[#146C43]">
-                                                Hoàng Minh Trí (Ban Quản Trị)
-                                            </span>
-                                        </>
-                                    ) : (
-                                        <>
-                                            <span className="font-bold text-gray-800">
-                                                {thread.ownerName}
-                                            </span>
-                                            <span className="text-gray-400">{msg.time}</span>
-                                        </>
+                                    {/* Dòng tên người gửi + giờ */}
+                                    <div
+                                        className={`flex items-center gap-2 text-[11px] ${
+                                            isAdmin ? 'justify-end' : ''
+                                        }`}
+                                    >
+                                        {isAdmin ? (
+                                            <>
+                                                <span className="text-gray-400">{msg.time}</span>
+                                                <span className="font-bold text-[#146C43]">
+                                                    {msg.senderName || 'Ban Quản Trị SportSlot'}
+                                                </span>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <span className="font-bold text-gray-800">
+                                                    {msg.senderName || thread.ownerName}
+                                                </span>
+                                                <span className="text-gray-400">{msg.time}</span>
+                                            </>
+                                        )}
+                                    </div>
+
+                                    {/* Bong bóng văn bản */}
+                                    {msg.text && (
+                                        <div
+                                            className={`rounded-2xl px-4 py-3 text-xs sm:text-[13px] leading-relaxed shadow-2xs ${
+                                                isAdmin
+                                                    ? 'bg-[#146C43] text-white rounded-tr-sm'
+                                                    : 'bg-white text-gray-800 border border-gray-100 rounded-tl-sm'
+                                            }`}
+                                        >
+                                            {msg.text}
+                                        </div>
+                                    )}
+
+                                    {/* Đính kèm File / Hình ảnh */}
+                                    {attachment && isImageAttachment(attachment) && isHttpUrl(attachment) && (
+                                        <div className="relative h-40 w-64 rounded-2xl overflow-hidden border border-gray-200/80">
+                                            <img
+                                                src={attachment}
+                                                alt="Hình ảnh đính kèm"
+                                                className="w-full h-full object-cover"
+                                            />
+                                        </div>
+                                    )}
+
+                                    {attachment && (!isImageAttachment(attachment) || !isHttpUrl(attachment)) && (
+                                        <div className="bg-white border border-gray-200/80 rounded-2xl p-3.5 flex items-center justify-between gap-4 shadow-2xs w-full sm:w-96">
+                                            <div className="flex items-center gap-3 min-w-0">
+                                                <div
+                                                    className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                                                        isPdfAttachment(attachment)
+                                                            ? 'bg-red-50 text-red-600'
+                                                            : 'bg-emerald-50 text-[#146C43]'
+                                                    }`}
+                                                >
+                                                    <FileText className="w-5 h-5" />
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <p className="text-xs font-bold text-gray-900 truncate">
+                                                        {attachment}
+                                                    </p>
+                                                    <p className="text-[11px] text-gray-500 flex items-center gap-1 mt-0.5 truncate">
+                                                        <span>Tệp đính kèm</span>
+                                                        <span>•</span>
+                                                        <span className="text-[#146C43] font-semibold flex items-center gap-0.5">
+                                                            <ShieldCheck className="w-3 h-3" />
+                                                            An toàn
+                                                        </span>
+                                                    </p>
+                                                </div>
+                                            </div>
+
+                                            {isHttpUrl(attachment) ? (
+                                                <a
+                                                    href={attachment}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    title="Mở tài liệu"
+                                                    className="p-2 bg-[#F4F7FB] hover:bg-gray-200/70 text-gray-700 rounded-xl transition shrink-0"
+                                                >
+                                                    <Download className="w-4 h-4" />
+                                                </a>
+                                            ) : (
+                                                <span className="text-[10px] font-semibold text-gray-400 shrink-0">
+                                                    Đã lưu
+                                                </span>
+                                            )}
+                                        </div>
                                     )}
                                 </div>
 
-                                {/* Bong bóng văn bản (nếu có) */}
-                                {msg.text && (
-                                    <div
-                                        className={`rounded-2xl px-4 py-3 text-xs sm:text-[13px] leading-relaxed shadow-2xs ${isAdmin
-                                                ? 'bg-[#146C43] text-white rounded-tr-sm'
-                                                : 'bg-white text-gray-800 border border-gray-100 rounded-tl-sm'
-                                            }`}
-                                    >
-                                        {msg.text}
-                                    </div>
-                                )}
-
-                                {/* Đính kèm File PDF thẩm định (nếu có) */}
-                                {msg.pdfAttachment && (
-                                    <div className="bg-white border border-gray-200/80 rounded-2xl p-3.5 flex items-center justify-between gap-4 shadow-2xs w-full sm:w-96">
-                                        <div className="flex items-center gap-3 min-w-0">
-                                            <div className="w-10 h-10 rounded-xl bg-red-50 text-red-600 flex items-center justify-center shrink-0">
-                                                <FileText className="w-5 h-5" />
-                                            </div>
-                                            <div className="min-w-0">
-                                                <p className="text-xs font-bold text-gray-900 truncate">
-                                                    {msg.pdfAttachment.fileName}
-                                                </p>
-                                                <p className="text-[11px] text-gray-500 flex items-center gap-1 mt-0.5 truncate">
-                                                    <span>{msg.pdfAttachment.meta}</span>
-                                                    <span>•</span>
-                                                    <span className="text-[#146C43] font-semibold flex items-center gap-0.5">
-                                                        <ShieldCheck className="w-3 h-3" />
-                                                        An toàn
-                                                    </span>
-                                                </p>
-                                            </div>
-                                        </div>
-
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                alert(`Đang tải xuống: ${msg.pdfAttachment.fileName}`)
-                                            }
-                                            title="Tải tài liệu"
-                                            className="p-2 bg-[#F4F7FB] hover:bg-gray-200/70 text-gray-700 rounded-xl transition shrink-0"
-                                        >
-                                            <Download className="w-4 h-4" />
-                                        </button>
-                                    </div>
-                                )}
-
-                                {/* Đính kèm Hình ảnh thi công thực tế có chú thích (nếu có) */}
-                                {msg.imageAttachments && msg.imageAttachments.length > 0 && (
-                                    <div className="space-y-1">
-                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                                            {msg.imageAttachments.map((img, idx) => (
-                                                <div
-                                                    key={idx}
-                                                    className="relative h-36 sm:h-40 rounded-2xl overflow-hidden border border-gray-200/80 group"
-                                                >
-                                                    <img
-                                                        src={img.url}
-                                                        alt={img.caption}
-                                                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                                                    />
-                                                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-2.5">
-                                                        <p className="text-[11px] font-medium text-white truncate">
-                                                            {img.caption}
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                            ))}
-                                        </div>
-                                        <p className="text-[10px] text-gray-400">{msg.time}</p>
+                                {/* Avatar bên phải (Admin Root) */}
+                                {isAdmin && (
+                                    <div className="w-8 h-8 rounded-full bg-[#146C43] text-white flex items-center justify-center shrink-0 mt-1 shadow-2xs">
+                                        <CheckCircle2 className="w-4 h-4" />
                                     </div>
                                 )}
                             </div>
-
-                            {/* Avatar bên phải (Admin Root) */}
-                            {isAdmin && (
-                                <div className="w-8 h-8 rounded-full bg-[#146C43] text-white flex items-center justify-center shrink-0 mt-1 shadow-2xs">
-                                    <CheckCircle2 className="w-4 h-4" />
-                                </div>
-                            )}
-                        </div>
-                    );
-                })}
+                        );
+                    })
+                )}
                 <div ref={messagesEndRef} />
             </div>
 
@@ -222,13 +266,38 @@ const AdminChatWindowAdmin = ({ thread, onSendMessage }) => {
                     <button
                         key={idx}
                         type="button"
-                        onClick={() => onSendMessage(thread.id, text)}
-                        className="bg-[#F4F7FB] hover:bg-[#E8F5E9] hover:text-[#146C43] text-gray-600 border border-gray-200/70 text-[11px] font-medium px-3 py-1.5 rounded-full whitespace-nowrap transition shrink-0"
+                        disabled={sending}
+                        onClick={() => handleQuickReply(text)}
+                        className="bg-[#F4F7FB] hover:bg-[#E8F5E9] hover:text-[#146C43] text-gray-600 border border-gray-200/70 text-[11px] font-medium px-3 py-1.5 rounded-full whitespace-nowrap transition shrink-0 disabled:opacity-50"
                     >
                         {text}
                     </button>
                 ))}
             </div>
+
+            {/* Thanh nhập đính kèm (tùy chọn) */}
+            {showAttachmentBar && (
+                <div className="px-4 pt-2 bg-white flex items-center gap-2">
+                    <input
+                        type="text"
+                        value={attachmentInput}
+                        onChange={(e) => setAttachmentInput(e.target.value)}
+                        placeholder="Nhập tên tệp hoặc đường dẫn (VD: bien_ban_tham_dinh.pdf hoặc https://...)"
+                        className="flex-1 bg-[#F4F7FB] border border-gray-200/80 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-[#146C43]"
+                    />
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setAttachmentInput('');
+                            setShowAttachmentBar(false);
+                        }}
+                        className="p-2 text-gray-400 hover:text-gray-600 rounded-lg"
+                        title="Đóng đính kèm"
+                    >
+                        <X className="w-4 h-4" />
+                    </button>
+                </div>
+            )}
 
             {/* 4. Ô Soạn Tin Nhắn Dưới Cùng */}
             <form
@@ -237,14 +306,20 @@ const AdminChatWindowAdmin = ({ thread, onSendMessage }) => {
             >
                 <button
                     type="button"
+                    onClick={() => setShowAttachmentBar((v) => !v)}
                     title="Đính kèm tài liệu / biên bản"
-                    className="p-2.5 text-gray-400 hover:text-[#146C43] hover:bg-gray-100 rounded-xl transition"
+                    className={`p-2.5 rounded-xl transition ${
+                        showAttachmentBar
+                            ? 'text-[#146C43] bg-[#E8F5E9]'
+                            : 'text-gray-400 hover:text-[#146C43] hover:bg-gray-100'
+                    }`}
                 >
                     <Paperclip className="w-5 h-5" />
                 </button>
 
                 <button
                     type="button"
+                    onClick={() => setShowAttachmentBar((v) => !v)}
                     title="Gửi hình ảnh"
                     className="p-2.5 text-gray-400 hover:text-[#146C43] hover:bg-gray-100 rounded-xl transition"
                 >
@@ -261,9 +336,10 @@ const AdminChatWindowAdmin = ({ thread, onSendMessage }) => {
 
                 <button
                     type="submit"
-                    className="bg-[#146C43] hover:bg-[#0f5333] text-white px-5 py-2.5 rounded-xl flex items-center gap-2 text-xs font-bold transition shadow-xs shrink-0"
+                    disabled={sending || (!inputText.trim() && !attachmentInput.trim())}
+                    className="bg-[#146C43] hover:bg-[#0f5333] disabled:opacity-50 disabled:cursor-not-allowed text-white px-5 py-2.5 rounded-xl flex items-center gap-2 text-xs font-bold transition shadow-xs shrink-0"
                 >
-                    <span>Gửi phản hồi</span>
+                    <span>{sending ? 'Đang gửi...' : 'Gửi phản hồi'}</span>
                     <Send className="w-4 h-4" />
                 </button>
             </form>

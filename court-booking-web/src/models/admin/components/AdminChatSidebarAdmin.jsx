@@ -7,27 +7,33 @@ import {
     CheckCircle2,
     PlusSquare,
     Percent,
+    Loader2,
 } from 'lucide-react';
-
-const FILTER_TABS = [
-    { key: 'all', label: 'Tất cả', count: 14 },
-    { key: 'urgent', label: 'Hỗ trợ khẩn', count: 2, isUrgent: true },
-    { key: 'pending', label: 'Chờ duyệt' },
-];
 
 const AdminChatSidebarAdmin = ({
     threads,
     selectedId,
+    loading = false,
     onSelectThread,
 }) => {
     const [searchQuery, setSearchQuery] = useState('');
     const [activeFilter, setActiveFilter] = useState('all');
 
+    const urgentCount = threads.filter((t) => t.filterGroup === 'urgent').length;
+    const pendingCount = threads.filter((t) => t.filterGroup === 'pending').length;
+
+    const filterTabs = [
+        { key: 'all', label: 'Tất cả', count: threads.length },
+        { key: 'urgent', label: 'Hỗ trợ khẩn', count: urgentCount, isUrgent: true },
+        { key: 'pending', label: 'Chờ duyệt', count: pendingCount },
+    ];
+
     const filteredThreads = threads.filter((item) => {
+        const keyword = searchQuery.toLowerCase();
         const matchSearch =
-            item.facilityName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            item.ownerName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            item.ownerCode.toLowerCase().includes(searchQuery.toLowerCase());
+            (item.facilityName || '').toLowerCase().includes(keyword) ||
+            (item.ownerName || '').toLowerCase().includes(keyword) ||
+            (item.ownerCode || '').toLowerCase().includes(keyword);
 
         const matchFilter =
             activeFilter === 'all' || item.filterGroup === activeFilter;
@@ -81,7 +87,7 @@ const AdminChatSidebarAdmin = ({
 
                 {/* Tabs lọc */}
                 <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                    {FILTER_TABS.map((tab) => {
+                    {filterTabs.map((tab) => {
                         const isActive = activeFilter === tab.key;
                         return (
                             <button
@@ -107,7 +113,17 @@ const AdminChatSidebarAdmin = ({
 
             {/* 2. Danh sách các chủ sân */}
             <div className="flex-1 overflow-y-auto p-3 space-y-2">
-                {filteredThreads.map((item) => {
+                {loading && threads.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-12 text-gray-400 gap-2">
+                        <Loader2 className="w-5 h-5 animate-spin text-[#146C43]" />
+                        <span className="text-xs">Đang tải danh sách chủ sân...</span>
+                    </div>
+                ) : filteredThreads.length === 0 ? (
+                    <div className="text-center py-12 px-4 text-xs text-gray-400">
+                        Không tìm thấy hội thoại phù hợp.
+                    </div>
+                ) : (
+                    filteredThreads.map((item) => {
                     const isSelected = item.id === selectedId;
                     return (
                         <div
@@ -194,7 +210,8 @@ const AdminChatSidebarAdmin = ({
                             </div>
                         </div>
                     );
-                })}
+                })
+                )}
             </div>
         </div>
     );
