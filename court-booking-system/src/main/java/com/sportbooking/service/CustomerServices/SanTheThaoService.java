@@ -3,6 +3,7 @@ package com.sportbooking.service.CustomerServices;
 import com.sportbooking.dto.CustomerDTOs.DanhSachSanDTO;
 import com.sportbooking.model.SanTheThao;
 import com.sportbooking.repository.CustomerRepositories.SanTheThaoRepository;
+import com.sportbooking.repository.DanhGiaRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -18,6 +19,8 @@ public class SanTheThaoService {
     @Autowired
     private SanTheThaoRepository sanTheThaoRepository;
 
+    @Autowired
+    private DanhGiaRepository danhGiaRepository;
     /**
      * Lấy danh sách tất cả sân thể thao và chuyển đổi sang DTO để hiển thị trên trang chủ.
      *
@@ -50,12 +53,31 @@ public class SanTheThaoService {
                 .price(court.getGiaThueThamKhao())
                 .status(court.getTrangThai())
                 .image(court.getHinhAnh())
-                .rating(5.0)
-                .reviews(15)
+                .rating(getAverageRating(court.getMaSan()))
+                .reviews(getTotalReivews(court.getMaSan()))
                 .amentities(buildAmenities(court))
                 .gioMoCua(getOpeningTime(court))
                 .gioDongCua(getClosingTime(court))
                 .build();
+    }
+
+    /**
+     * Lấy điểm đánh giá trung bình của sân
+     * nếu chưa có đánh giá, trả về 0.0
+     * @param maSan
+     * @return
+     */
+    private Double getAverageRating(String maSan){
+        Double avg = danhGiaRepository.getAverageRatingByMaSan(maSan);
+
+        if(avg == null) return 0.0;
+
+        return Math.round(avg * 10.0) / 10.0; // làm tròn
+    }
+
+    private Integer getTotalReivews(String maSan){
+        Integer result = danhGiaRepository.countReviewsByMaSan(maSan);
+        return result != null ? result : 0;
     }
 
     /**

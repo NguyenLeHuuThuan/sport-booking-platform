@@ -18,8 +18,8 @@ const CourtCard = ({ court }) => {
     const sport = court.sportType || court.monTheThao || court.tenLoai || 'Thể thao';
     const address = court.address || court.diaChi || court.facilityAddress || 'Đang cập nhật địa chỉ';
     const distance = court.distance || court.facilityName || court.tenCoSo || 'Khu vực trung tâm';
-    const rating = court.rating || 5.0;
-    const reviews = court.reviews ?? 10;
+    const rating = court.rating ?? 0;
+    const reviews = court.reviews ?? 0;
     const status = court.status || court.trangThai || 'Trống';
 
     // Xử lý giá tiền

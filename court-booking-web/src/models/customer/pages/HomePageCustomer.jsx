@@ -15,7 +15,7 @@ const SPORT_CATEGORIES = [
   'Bóng rổ',
 ];
 
-const PRICE_RANGES = ['Dưới 150k', '150k - 300k', 'Trên 300k'];
+const PRICE_RANGES = ['Dưới 150', '150k - 300k', 'Trên 300k'];
 
 const TIME_SLOTS = [
   { label: 'Sáng', icon: Sun },
@@ -107,7 +107,7 @@ const HomePage = () => {
     const address = (court.address || court.diaChi || court.facilityAddress || '').toLowerCase();
     const facilityName = (court.facilityName || court.tenCoSo || '').toLowerCase();
     const sport = (court.sportType || court.monTheThao || court.tenLoai || '').toLowerCase();
-    const price = Number(court.price ?? court.giaThueThamKhao ?? 0);
+    const price = Number(court.price ?? 0);
 
     // 1. Tìm theo từ khóa
     const query = searchQuery.trim().toLowerCase();
@@ -121,7 +121,7 @@ const HomePage = () => {
 
     // 4. Tìm theo mức giá
     let matchesPrice = true;
-    if (selectedPrice === 'Dưới 150k') {
+    if (selectedPrice === 'Dưới 150K') {
       matchesPrice = price < 150000;
     } else if (selectedPrice === '150k - 300k') {
       matchesPrice = price >= 150000 && price <= 300000;
@@ -149,15 +149,18 @@ const HomePage = () => {
     }
 
     return matchesSearch && matchesSport && matchesArea && matchesPrice && matchesTime;
+
+
+    // sắp xếp danh sách sân đã lọc theo tiêu chí người dùng chọn
   }).sort((a, b) => {
-    if (sortBy === 'priceAsc') {
-      const priceA = Number(a.price ?? a.giaThueThamKhao ?? 0);
-      const priceB = Number(b.price ?? b.giaThueThamKhao ?? 0);
-      return priceA - priceB;
-    }
-    if (sortBy === 'rating') {
-      return (b.rating || 5.0) - (a.rating || 5.0);
-    }
+
+    const priceA = Number(a.price ?? 0);
+    const priceB = Number(b.price ?? 0);
+
+    if (sortBy === 'priceAsc') return priceA - priceB;
+    if (sortBy === 'priceDec') return priceB - priceA;
+    if (sortBy === 'rating') return (b.rating || 5.0) - (a.rating || 5.0);
+
     return 0;
   });
 
@@ -237,8 +240,8 @@ const HomePage = () => {
                   type="button"
                   onClick={() => setSelectedSport(sport)}
                   className={`px-4 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer ${isSelected
-                      ? 'bg-[#146C43] text-white shadow-sm'
-                      : 'bg-[#F8FAFC] text-gray-600 hover:bg-gray-100 border border-gray-200/60'
+                    ? 'bg-[#146C43] text-white shadow-sm'
+                    : 'bg-[#F8FAFC] text-gray-600 hover:bg-gray-100 border border-gray-200/60'
                     }`}
                 >
                   {sport}
@@ -263,8 +266,8 @@ const HomePage = () => {
                     type="button"
                     onClick={() => setSelectedPrice(price === selectedPrice ? '' : price)}
                     className={`px-3.5 py-2 rounded-xl text-xs font-medium transition cursor-pointer ${selectedPrice === price
-                        ? 'bg-[#E8F5E9] text-[#146C43] border border-[#146C43]/30 font-semibold'
-                        : 'bg-[#F8FAFC] text-gray-600 hover:bg-gray-100'
+                      ? 'bg-[#E8F5E9] text-[#146C43] border border-[#146C43]/30 font-semibold'
+                      : 'bg-[#F8FAFC] text-gray-600 hover:bg-gray-100'
                       }`}
                   >
                     {price}
@@ -285,8 +288,8 @@ const HomePage = () => {
                     type="button"
                     onClick={() => setSelectedTime(label === selectedTime ? '' : label)}
                     className={`px-3.5 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${selectedTime === label
-                        ? 'bg-[#E8F5E9] text-[#146C43] border border-[#146C43]/30 font-semibold'
-                        : 'bg-[#F8FAFC] text-gray-600 hover:bg-gray-100'
+                      ? 'bg-[#E8F5E9] text-[#146C43] border border-[#146C43]/30 font-semibold'
+                      : 'bg-[#F8FAFC] text-gray-600 hover:bg-gray-100'
                       }`}
                   >
                     <Icon className="w-3.5 h-3.5" />
@@ -331,6 +334,7 @@ const HomePage = () => {
             >
               <option value="rating">Đánh giá cao nhất</option>
               <option value="priceAsc">Giá thấp đến cao</option>
+              <option value="priceDec">Giá cao đến thấp</option>
             </select>
           </div>
         </div>
