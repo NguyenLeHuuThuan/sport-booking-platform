@@ -6,6 +6,7 @@ import com.sportbooking.model.*;
 import com.sportbooking.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -58,6 +59,8 @@ public class AuthServiceImpl implements AuthService {
     private final CoSoSanRepository coSoSanRepository;
     private final Clock clock;
 
+    private final PasswordEncoder passwordEncoder;
+
     /** Bộ sinh số ngẫu nhiên an toàn cho mã OTP */
     private final SecureRandom secureRandom = new SecureRandom();
 
@@ -73,7 +76,8 @@ public class AuthServiceImpl implements AuthService {
             KhachHangRepository khachHangRepository,
             ChuSanRepository chuSanRepository,
             NhanVienRepository nhanVienRepository,
-            CoSoSanRepository coSoSanRepository
+            CoSoSanRepository coSoSanRepository,
+            PasswordEncoder passwordEncoder
     ) {
         this(
                 taiKhoanRepository,
@@ -82,6 +86,7 @@ public class AuthServiceImpl implements AuthService {
                 chuSanRepository,
                 nhanVienRepository,
                 coSoSanRepository,
+                passwordEncoder,
                 Clock.systemUTC()
         );
     }
@@ -93,6 +98,7 @@ public class AuthServiceImpl implements AuthService {
             ChuSanRepository chuSanRepository,
             NhanVienRepository nhanVienRepository,
             CoSoSanRepository coSoSanRepository,
+            PasswordEncoder passwordEncoder,
             Clock clock
     ) {
         this.taiKhoanRepository = taiKhoanRepository;
@@ -101,6 +107,7 @@ public class AuthServiceImpl implements AuthService {
         this.chuSanRepository = chuSanRepository;
         this.nhanVienRepository = nhanVienRepository;
         this.coSoSanRepository = coSoSanRepository;
+        this.passwordEncoder = passwordEncoder;
         this.clock = clock;
     }
 
@@ -156,7 +163,7 @@ public class AuthServiceImpl implements AuthService {
                 .maTaiKhoan(accountId)
                 .vaiTro(roleCustomer)
                 .tenDangNhap(email)
-                .matKhau(sha256(password))
+                .matKhau(passwordEncoder.encode(password))
                 .trangThai(STATUS_ACTIVE)
                 .ngayThamGia(LocalDateTime.now(clock))
                 .build();
@@ -273,7 +280,7 @@ public class AuthServiceImpl implements AuthService {
         ensureAccountActive(tk);
         validateOtpForAccount(tk, otp);
 
-        tk.setMatKhau(sha256(newPassword));
+        tk.setMatKhau(passwordEncoder.encode(newPassword));
         tk.setOtp(null);
         taiKhoanRepository.save(tk);
         otpStates.remove(tk.getMaTaiKhoan());
@@ -305,7 +312,7 @@ public class AuthServiceImpl implements AuthService {
             throw new AuthException(HttpStatus.BAD_REQUEST, "Mật khẩu mới phải khác mật khẩu hiện tại.");
         }
 
-        tk.setMatKhau(sha256(newPassword));
+        tk.setMatKhau(passwordEncoder.encode(newPassword));
         tk.setOtp(null);
         taiKhoanRepository.save(tk);
         otpStates.remove(tk.getMaTaiKhoan());
@@ -621,26 +628,13 @@ public class AuthServiceImpl implements AuthService {
         return UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase(Locale.ROOT);
     }
 
-    private String sha256(String input) {
-        try {
-            MessageDigest md = MessageDigest.getInstance("SHA-256");
-            byte[] hash = md.digest(input.getBytes(StandardCharsets.UTF_8));
-            StringBuilder sb = new StringBuilder(hash.length * 2);
-            for (byte b : hash) {
-                sb.append(String.format("%02x", b));
-            }
-            return sb.toString();
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("Không hỗ trợ thuật toán băm SHA-256.", e);
-        }
-    }
+
 
     private boolean matchesPassword(String raw, String stored) {
         if (raw == null || raw.isBlank() || stored == null || stored.isBlank()) {
             return false;
         }
-        return secureEquals(raw, stored)
-                || secureEquals(sha256(raw), stored.toLowerCase(Locale.ROOT));
+        return passwordEncoder.matches(raw, stored);
     }
 
     private boolean secureEquals(String a, String b) {
